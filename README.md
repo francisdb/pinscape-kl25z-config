@@ -83,6 +83,8 @@ cargo fmt --all --check
 cargo run -- --demo --page plunger --screenshot plunger.png
 ```
 
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: app icon` or `fix: plunger scale`. [release-plz](https://release-plz.dev) makes the next version and the changelog from them.
+
 `tools/generate-tables.mjs` makes the pin, key and board tables from the Windows tool's sources.
 
 A review of the controller's firmware is in [docs/firmware-review.md](docs/firmware-review.md).
