@@ -46,6 +46,8 @@ sudo cp packaging/udev/70-pinscape-kl25z.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
+Installing firmware also needs the package `udisks2` there, which most desktops have. The `.deb` brings it along.
+
 ## Commands
 
 For a cabinet over SSH, or in a script:

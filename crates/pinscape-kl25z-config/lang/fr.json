@@ -258,6 +258,7 @@
   "{low} to {high}": "{low} à {high}",
   "{low} to {high} {unit}": "{low} à {high} {unit}",
   "four hexadecimal digits": "quatre chiffres hexadécimaux",
+  "the package udisks2 is not installed": "le paquet udisks2 n'est pas installé",
   "can't run {program}: {why}": "impossible de lancer {program} : {why}",
   "can't mount the drive: {why}": "impossible de monter le disque : {why}",
   "the drive is opened by the system itself": "le disque est ouvert par le système lui-même",

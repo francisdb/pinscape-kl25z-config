@@ -36,7 +36,8 @@ extended-description = """
 Sets up, tests and backs up the Pinscape Controller for virtual pinball \
 cabinets on a KL25Z board, in a window or on the command line."""
 # What the window opens at run time is not found by $auto.
-depends = "$auto, libwayland-client0, libxkbcommon0"
+# udisks2 opens the drive that firmware is copied to.
+depends = "$auto, libwayland-client0, libxkbcommon0, udisks2"
 recommends = "libvulkan1, libgl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon-x11-0, xdg-desktop-portal"
 maintainer-scripts = "../../packaging/deb"
 assets = [
