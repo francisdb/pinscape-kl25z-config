@@ -15,8 +15,8 @@ use std::time::Duration;
 use clap::ValueEnum;
 use iced::keyboard;
 use iced::theme::Palette;
-use iced::window::Screenshot;
-use iced::{Element, Subscription, Task, Theme};
+use iced::window::{self, Screenshot};
+use iced::{Element, Size, Subscription, Task, Theme};
 use pinscape_kl25z_core::check;
 use pinscape_kl25z_core::firmware::Drive;
 use pinscape_kl25z_core::ir::{self, Code, Learning};
@@ -739,6 +739,31 @@ impl App {
     pub fn view(&self) -> Element<'_, Message> {
         pages::window(self)
     }
+}
+
+pub fn window_settings() -> window::Settings {
+    window::Settings {
+        size: Size::new(WIDTH, 860.0),
+        icon: icon(),
+        // Unwritten settings are asked about, and outputs switched off.
+        exit_on_close_request: false,
+        // Wayland takes the icon from the .desktop file of this name.
+        #[cfg(target_os = "linux")]
+        platform_specific: window::settings::PlatformSpecific {
+            application_id: env!("CARGO_PKG_NAME").into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+/// `assets/icon.png`, made from the `icon.svg` next to it.
+fn icon() -> Option<window::Icon> {
+    let file = std::io::Cursor::new(include_bytes!("../../assets/icon.png"));
+    let mut image = png::Decoder::new(file).read_info().ok()?;
+    let mut pixels = vec![0; image.output_buffer_size()?];
+    let size = image.next_frame(&mut pixels).ok()?;
+    window::icon::from_rgba(pixels, size.width, size.height).ok()
 }
 
 /// The widest page, the outputs, needs this to show all its columns.

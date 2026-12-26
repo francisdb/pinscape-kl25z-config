@@ -1,0 +1,23 @@
+[workspace]
+# Not on crates.io: the versions come from the git tags.
+git_only = true
+git_tag_name = "v{{ version }}"
+git_release_name = "v{{ version }}"
+# The workflow publishes the release once its files are there.
+git_release_draft = true
+# Only merging the release pull request makes a release.
+release_always = false
+
+# One version, changelog and release for the whole tool.
+[[package]]
+name = "pinscape-kl25z-config"
+version_group = "tool"
+changelog_path = "CHANGELOG.md"
+changelog_include = ["pinscape-kl25z-core"]
+
+[[package]]
+name = "pinscape-kl25z-core"
+version_group = "tool"
+changelog_update = false
+git_tag_enable = false
+git_release_enable = false

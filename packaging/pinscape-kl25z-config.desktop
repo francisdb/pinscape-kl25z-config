@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Pinscape Config for KL25Z
+Comment=Set up and test a Pinscape Controller
+Exec=pinscape-kl25z-config
+Icon=pinscape-kl25z-config
+StartupWMClass=pinscape-kl25z-config
+Categories=Settings;HardwareSettings;

@@ -4,6 +4,7 @@ description = "Config tool for the Pinscape Controller on a KL25Z"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -15,9 +16,32 @@ env_logger = "0.11"
 png = "0.18"
 rfd = "0.18"
 
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [dev-dependencies]
 iced_test.workspace = true
 tempfile = "3"
 
 [lints]
 workspace = true
+
+# cargo deb -p pinscape-kl25z-config
+[package.metadata.deb]
+maintainer = "francisdb <francisdb@users.noreply.github.com>"
+section = "utils"
+extended-description = """
+Sets up, tests and backs up the Pinscape Controller for virtual pinball \
+cabinets on a KL25Z board, in a window or on the command line."""
+# What the window opens at run time is not found by $auto.
+depends = "$auto, libwayland-client0, libxkbcommon0"
+recommends = "libvulkan1, libgl1, libegl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon-x11-0, xdg-desktop-portal"
+maintainer-scripts = "../../packaging/deb"
+assets = [
+    ["target/release/pinscape-kl25z-config", "usr/bin/", "755"],
+    ["../../packaging/udev/70-pinscape-kl25z.rules", "usr/lib/udev/rules.d/", "644"],
+    ["../../packaging/pinscape-kl25z-config.desktop", "usr/share/applications/", "644"],
+    ["assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/pinscape-kl25z-config.svg", "644"],
+    ["../../README.md", "usr/share/doc/pinscape-kl25z-config/", "644"],
+]
+license-file = ["../../LICENSE", "0"]
