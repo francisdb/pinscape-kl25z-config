@@ -26,6 +26,12 @@ cargo run --release
 cargo run --release -- --demo    # with a simulated controller
 ```
 
+Ready-made builds for Linux, Windows and both kinds of Mac are attached to each [CI run](https://github.com/francisdb/pinscape-kl25z-config/actions/workflows/ci.yml), under Artifacts. They are not signed, so macOS blocks them until you allow it:
+
+```sh
+xattr -d com.apple.quarantine pinscape-kl25z-config
+```
+
 On Linux, access to the controller without root needs the udev rule:
 
 ```sh
