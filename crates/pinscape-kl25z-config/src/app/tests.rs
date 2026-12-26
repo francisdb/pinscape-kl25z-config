@@ -62,10 +62,12 @@ impl Rig {
             plugged,
         };
         let folder = tempfile::tempdir().unwrap();
-        let app = App::with(
+        let mut app = App::with(
             Box::new(bench.clone()),
             Store::new(folder.path().to_owned()),
         );
+        // The tests look for English texts, on any PC.
+        app.system = None;
         Self { app, bench, folder }
     }
 
@@ -110,6 +112,19 @@ impl Rig {
         simulator(self.app.view()).find(words).is_ok()
     }
 
+    /// Every text on the screen.
+    fn texts(&self) -> Vec<String> {
+        let found = std::sync::Mutex::new(Vec::new());
+        let look = |candidate: iced_test::selector::Candidate<'_>| -> Option<()> {
+            if let iced_test::selector::Candidate::Text { content, .. } = candidate {
+                found.lock().unwrap().push(content.to_owned());
+            }
+            None
+        };
+        let _ = simulator(self.app.view()).find(look);
+        found.into_inner().unwrap()
+    }
+
     fn settings(&self) -> &pinscape_kl25z_core::settings::Settings {
         &self.app.draft.as_ref().unwrap().settings
     }
@@ -136,6 +151,89 @@ fn every_page_draws_with_and_without_a_controller() {
         rig.send(Message::Tick);
         assert!(!rig.shows("Reading the settings..."), "{page:?}");
     }
+}
+
+/// The test language has a mark around everything that is translated.
+#[test]
+fn everything_on_the_screen_is_translated() {
+    let is_marked = |text: &String| {
+        // What is left are numbers, names of pins, and names of things.
+        let mut depth = 0;
+        let outside: String = text
+            .chars()
+            .map(|c| {
+                depth += i32::from(c == '«') - i32::from(c == '»');
+                if depth > 0 { ' ' } else { c }
+            })
+            .collect();
+        let is_name = ["Test board", "Pinscape ", "Knocker", "0029-"];
+        let is_word = |w: &str| w.len() > 3;
+        is_name.iter().any(|n| text.starts_with(n))
+            || !outside
+                .split(|c: char| !c.is_ascii_lowercase())
+                .any(is_word)
+    };
+    let check = |rig: &Rig, what: &str| {
+        let texts = rig.texts();
+        assert!(texts.len() > 10, "{what}: {texts:?}");
+        let missed: Vec<_> = texts.iter().filter(|t| !is_marked(t)).collect();
+        assert!(missed.is_empty(), "{what}: {missed:#?}");
+    };
+    let mut rig = Rig::new(false);
+    rig.send(Message::Speak(Some("xx")));
+    for page in Page::ALL {
+        rig.send(Message::Go(page));
+        rig.send(Message::Tick);
+        check(&rig, &format!("{page:?} without a controller"));
+    }
+    let mut rig = Rig::on(Page::Plunger);
+    rig.send(Message::Speak(Some("xx")));
+    for page in Page::ALL {
+        rig.send(Message::Go(page));
+        rig.until("the page", |_| true);
+        check(&rig, &format!("{page:?}"));
+    }
+    rig.until("the timings", |a| {
+        !a.snapshot.diagnostics.is_empty() || a.page != Page::Diagnostics
+    });
+
+    // The same pin twice, a number that is none, and what follows.
+    rig.send(Message::Go(Page::Settings));
+    let pin = rig.settings().byte(Id::at(variable::BUTTONS, 1), 0);
+    rig.send(Message::Pick(Target::ButtonPin(2)));
+    check(&rig, "pins");
+    rig.send(Message::Picked(pin.into()));
+    rig.send(Message::Type(0, "zz".into()));
+    check(&rig, "problems");
+    rig.send(Message::Confirm(Confirm::Write));
+    check(&rig, "a question");
+    rig.send(Message::Cancel);
+    for target in [Target::ButtonKey(1), Target::OutputPort(1)] {
+        rig.send(Message::Pick(target));
+        check(&rig, &format!("{target:?}"));
+        rig.send(Message::Cancel);
+    }
+    let path = rig.folder.path().join("mine.psconfig");
+    rig.send(Message::File(FileUse::SaveBackup, Some(path)));
+    rig.until("the file", |a| a.snapshot.message.is_some());
+    check(&rig, "a message");
+}
+
+#[test]
+fn the_language_is_chosen_and_kept() {
+    let mut rig = Rig::new(false);
+    assert!(rig.shows("Overview"));
+    rig.send(Message::Speak(Some("xx")));
+    assert!(rig.shows("«Overview»"));
+    let again = |rig: &Rig| {
+        let store = Store::new(rig.folder.path().to_owned());
+        App::with(Box::new(rig.bench.clone()), store).language
+    };
+    assert_eq!(again(&rig), Some("xx"));
+    // Back to the system's.
+    rig.send(Message::Speak(None));
+    assert!(rig.shows("Overview"));
+    assert_eq!(again(&rig), None);
 }
 
 #[test]

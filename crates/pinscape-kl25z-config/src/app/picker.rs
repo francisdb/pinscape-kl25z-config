@@ -7,7 +7,12 @@ use pinscape_kl25z_core::fields::{FIELDS, Kind};
 use pinscape_kl25z_core::names::{Key, all_keys};
 use pinscape_kl25z_core::outputs::{self, Output};
 use pinscape_kl25z_core::pins::{self, NC, Need, PINS};
+use pinscape_kl25z_core::say;
 use pinscape_kl25z_core::settings::{Id, Settings};
+use pinscape_kl25z_core::text::Text;
+
+use crate::lang::{show, tr};
+use crate::tr;
 
 /// What the choice is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,25 +56,30 @@ pub fn port_value(output: Output) -> u32 {
 
 fn keys() -> Vec<Item> {
     let item = |key: Key| Item {
-        name: key.to_string(),
+        name: show(&key.into()),
         detail: String::new(),
         value: key_value(key),
     };
     all_keys().into_iter().map(item).collect()
 }
 
+fn used_by(users: &[Text]) -> String {
+    let users: Vec<String> = users.iter().map(show).collect();
+    tr!("used by {users}", users = users.join(", "))
+}
+
 fn pin_items(s: &Settings, need: Need) -> Vec<Item> {
     let users = check::users(s);
     let board = s.byte(Id::one(14), 0);
     let mut items = vec![Item {
-        name: "Not connected".into(),
+        name: tr("Not connected").into(),
         detail: String::new(),
         value: NC.into(),
     }];
     items.extend(PINS.iter().filter(|p| need.met_by(p)).map(|p| {
         let board = pins::board_pin(board, p.wire).unwrap_or_default();
-        let used = users.get(&p.wire).map(|u| format!("used by {u}"));
-        let details = [p.place, board, used.as_deref().unwrap_or_default()];
+        let used = users.get(&p.wire).map(|u| used_by(u));
+        let details = [tr(p.place), board, used.as_deref().unwrap_or_default()];
         let details: Vec<&str> = details.into_iter().filter(|d| !d.is_empty()).collect();
         Item {
             name: p.name.into(),
@@ -113,21 +123,20 @@ fn ports(s: &Settings) -> Vec<Item> {
         .collect();
     all.map(|o| {
         let detail = match o.kind {
-            outputs::VIRTUAL => "a place for DOF, connected to nothing".into(),
-            outputs::PWM | outputs::DIGITAL => users
-                .get(&o.pin)
-                .map(|u| format!("used by {u}"))
-                .unwrap_or_default(),
+            outputs::VIRTUAL => tr("a place for DOF, connected to nothing").into(),
+            outputs::PWM | outputs::DIGITAL => {
+                users.get(&o.pin).map(|u| used_by(u)).unwrap_or_default()
+            }
             _ => {
                 let at = taken
                     .iter()
                     .position(|t| (t.kind, t.pin) == (o.kind, o.pin));
-                at.map(|n| format!("used by output {}", n + 1))
+                at.map(|n| used_by(&[say!("output {n}", n = n + 1)]))
                     .unwrap_or_default()
             }
         };
         Item {
-            name: o.describe(board),
+            name: show(&o.describe(board)),
             detail,
             value: port_value(o),
         }
@@ -145,13 +154,19 @@ impl Picker {
                     Kind::Key => keys(),
                     _ => return None,
                 };
-                (format!("{}: {}", field.section, field.name), items)
+                (
+                    tr!("{section}: {field}", section: field.section, field: field.name),
+                    items,
+                )
             }
-            Target::ButtonPin(n) => (format!("Pin for button {n}"), pin_items(s, Need::Digital)),
-            Target::ButtonKey(n) => (format!("Key for button {n}"), keys()),
-            Target::ShiftedKey(n) => (format!("Key for button {n} with Shift"), keys()),
-            Target::IrKey(n) => (format!("Key for remote control code {n}"), keys()),
-            Target::OutputPort(n) => (format!("Port for output {n}"), ports(s)),
+            Target::ButtonPin(n) => (
+                tr!("Pin for button {n}", n = n),
+                pin_items(s, Need::Digital),
+            ),
+            Target::ButtonKey(n) => (tr!("Key for button {n}", n = n), keys()),
+            Target::ShiftedKey(n) => (tr!("Key for button {n} with Shift", n = n), keys()),
+            Target::IrKey(n) => (tr!("Key for remote control code {n}", n = n), keys()),
+            Target::OutputPort(n) => (tr!("Port for output {n}", n = n), ports(s)),
         };
         Some(Self {
             target,

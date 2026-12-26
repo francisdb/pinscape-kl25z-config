@@ -8,6 +8,8 @@ use std::fmt::Write;
 use crate::check;
 use crate::device::{Device, Error, Result};
 use crate::protocol::{Fields, variable};
+use crate::say;
+use crate::text::Text;
 
 /// A variable, and a slot from 1 for an array; slot 0 is no array.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -133,9 +135,7 @@ impl Settings {
     pub fn read(device: &mut Device, mut progress: impl FnMut(f32)) -> Result<Self> {
         let described = device.variable(variable::DESCRIBE)?;
         let (Some(&scalars), Some(&arrays)) = (described.first(), described.get(1)) else {
-            return Err(Error::Unexpected(
-                "the list of settings is too short".into(),
-            ));
+            return Err(Error::Unexpected(say!("the list of settings is too short")));
         };
         let mut ids: Vec<Id> = (1..=scalars).map(Id::one).collect();
         // The arrays are at the top of the range, up to 255.
@@ -165,8 +165,9 @@ impl Settings {
             .into_iter()
             .find(|p| !known.contains(p))
         {
-            return Err(Error::Unexpected(format!(
-                "the controller would not start with these settings: {problem} Nothing was written"
+            return Err(Error::Unexpected(say!(
+                "the controller would not start with these settings: {problem} Nothing was written",
+                problem: problem,
             )));
         }
         let changes = self.changes(&old);
@@ -179,9 +180,12 @@ impl Settings {
                 for (id, _) in changes.iter().take(n + 1) {
                     device.set_setting(*id, old.get(*id).unwrap_or_default())?;
                 }
-                return Err(Error::Unexpected(format!(
-                    "the controller did not take setting {id}: sent {value:?}, it has {kept:?}. \
-                     Its settings are as they were"
+                return Err(Error::Unexpected(say!(
+                    "the controller did not take setting {id}: sent {sent}, it has {kept}. \
+                     Its settings are as they were",
+                    id = id,
+                    sent = format!("{value:?}"),
+                    kept = format!("{kept:?}"),
                 )));
             }
             progress(0.7 + 0.3 * (n + 1) as f32 / total);
@@ -237,24 +241,25 @@ impl File {
         out
     }
 
-    pub fn parse(text: &str) -> std::result::Result<Self, String> {
+    pub fn parse(text: &str) -> std::result::Result<Self, Text> {
         let mut file = Self::default();
         for (n, line) in text.lines().enumerate() {
             let line = line.trim_start_matches('\u{feff}').trim();
             if let Some(json) = line.strip_prefix("###XCONFIG=") {
-                file.labels =
-                    Some(Labels::parse(json).map_err(|e| format!("line {}: {e}", n + 1))?);
+                file.labels = Some(
+                    Labels::parse(json).map_err(|e| say!("line {n}: {why}", n = n + 1, why: e))?,
+                );
                 continue;
             }
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
             let (id, value) = parse_line(line)
-                .ok_or_else(|| format!("line {} is not a setting: {line}", n + 1))?;
+                .ok_or_else(|| say!("line {n} is not a setting: {line}", n = n + 1, line = line))?;
             file.settings.set(id, value);
         }
         if file.settings.is_empty() {
-            return Err("there are no settings in this file".into());
+            return Err(say!("there are no settings in this file"));
         }
         Ok(file)
     }
@@ -289,10 +294,10 @@ pub const OUTPUT_LABELS: &str = "outputs";
 pub const IR_LABELS: &str = "IRCommand";
 
 impl Labels {
-    pub fn parse(json: &str) -> std::result::Result<Self, String> {
+    pub fn parse(json: &str) -> std::result::Result<Self, Text> {
         serde_json::from_str(json)
             .map(Self)
-            .map_err(|e| format!("the names can't be read: {e}"))
+            .map_err(|e| say!("the names can't be read: {why}", why = e))
     }
 
     pub fn to_json(&self) -> String {
@@ -406,7 +411,7 @@ mod tests {
             "300: 1",
         ] {
             let error = File::parse(&format!("2: 1\n{bad}\n")).unwrap_err();
-            assert!(error.contains("line 2"), "{bad}: {error}");
+            assert!(error.to_string().contains("line 2"), "{bad}: {error}");
         }
         assert!(File::parse("# nothing\n").is_err());
         assert!(File::parse("2: 1\n###XCONFIG=[1]\n").is_err());

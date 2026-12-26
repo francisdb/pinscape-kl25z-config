@@ -8,25 +8,33 @@ use crate::protocol::{
     Build, Calibration, Command, ConfigReport, Fields, Filters, Joystick, PlungerStatus,
     parse_buttons, request, set_outputs, set_variable, special, variable,
 };
+use crate::say;
 use crate::settings::Id;
+use crate::text::Text;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     /// Reading or writing failed: usually unplugged.
-    Io(String),
+    Io(Text),
     /// The device is there but did not answer.
     NoReply(&'static str),
     /// The answer makes no sense, or is not what was written.
-    Unexpected(String),
+    Unexpected(Text),
+}
+
+impl From<Error> for Text {
+    fn from(e: Error) -> Self {
+        match e {
+            Error::Io(e) => say!("the connection failed: {why}", why: e),
+            Error::NoReply(what) => say!("no answer to: {what}", what = what),
+            Error::Unexpected(what) => what,
+        }
+    }
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(e) => write!(f, "the connection failed: {e}"),
-            Self::NoReply(what) => write!(f, "no answer to: {what}"),
-            Self::Unexpected(what) => f.write_str(what),
-        }
+        Text::from(self.clone()).fmt(f)
     }
 }
 
@@ -258,7 +266,7 @@ impl Device {
     pub fn calibration(&mut self) -> Result<Calibration> {
         let value = self.variable(variable::PLUNGER_CALIBRATION)?;
         Calibration::parse(&value)
-            .ok_or_else(|| Error::Unexpected("the calibration setting is too short".into()))
+            .ok_or_else(|| Error::Unexpected(say!("the calibration setting is too short")))
     }
 
     /// Starts the firmware's own calibration. It runs for about 15
@@ -273,8 +281,10 @@ impl Device {
         self.set(variable::PLUNGER_CALIBRATION, &calibration.to_bytes())?;
         let now = self.calibration()?;
         if now != calibration {
-            return Err(Error::Unexpected(format!(
-                "the device kept {now:?} instead of {calibration:?}; nothing was saved"
+            return Err(Error::Unexpected(say!(
+                "the device kept {kept} instead of {sent}; nothing was saved",
+                kept = format!("{now:?}"),
+                sent = format!("{calibration:?}"),
             )));
         }
         // The firmware leaves them as they are while it restarts.
@@ -344,8 +354,10 @@ impl Device {
             .copied()
             .unwrap_or(0);
         if slot == 0 || slot > slots {
-            return Err(Error::Unexpected(format!(
-                "there is no code {slot}: the slots are 1 to {slots}"
+            return Err(Error::Unexpected(say!(
+                "there is no code {n}: the slots are 1 to {last}",
+                n = slot,
+                last = slots,
             )));
         }
         self.link.write(&special(request::IR_SLOT_SEND, &[slot]))
@@ -370,16 +382,15 @@ impl Device {
 
     /// The firmware's own timings, in microseconds. They are all zero
     /// unless it was built with diagnostics.
-    pub fn diagnostics(&mut self) -> Result<Vec<(String, u32)>> {
+    pub fn diagnostics(&mut self) -> Result<Vec<(Text, u32)>> {
         let named = [
-            (1, "Main loop"),
-            (2, "Handling messages"),
-            (3, "PWM update"),
-            (4, "Flashing lights update"),
-            (30, "Plunger scan"),
+            (1, say!("Main loop")),
+            (2, say!("Handling messages")),
+            (3, say!("PWM update")),
+            (4, say!("Flashing lights update")),
+            (30, say!("Plunger scan")),
         ];
-        let named = named.map(|(n, name)| (n, name.to_owned()));
-        let steps = (1..=12).map(|i| (i + 4, format!("Main loop, step {i}")));
+        let steps = (1..=12).map(|i| (i + 4, say!("Main loop, step {n}", n = i)));
         let mut out = Vec::new();
         for (n, name) in named.into_iter().chain(steps) {
             let value = self.array_variable(variable::DIAGNOSTICS, n)?;

@@ -2,7 +2,9 @@
 //! may be and what it is called. The window draws its forms from this.
 
 use crate::pins::Need;
+use crate::say;
 use crate::settings::{BOARDS, Id, Settings};
+use crate::text::Text;
 
 /// What a field holds, and so how it is edited.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -73,7 +75,7 @@ impl Field {
     }
 
     /// The value for what was typed, or what is wrong with it.
-    pub fn parse(&self, text: &str) -> Result<u32, String> {
+    pub fn parse(&self, text: &str) -> Result<u32, Text> {
         let text = text.trim();
         match self.kind {
             Kind::Number {
@@ -85,7 +87,10 @@ impl Field {
             } => {
                 let scale = f64::from(scale);
                 let (low, high) = (f64::from(min) / scale, f64::from(max) / scale);
-                let range = || format!("{low} to {high} {unit}").trim_end().to_owned();
+                let range = || match unit {
+                    "" => say!("{low} to {high}", low = low, high = high),
+                    unit => say!("{low} to {high} {unit}", low = low, high = high, unit: unit),
+                };
                 let value: f64 = text.replace(',', ".").parse().map_err(|_| range())?;
                 let value = (value * scale).round();
                 if !(f64::from(min)..=f64::from(max)).contains(&value) {
@@ -95,9 +100,9 @@ impl Field {
             }
             Kind::Hex => match u32::from_str_radix(text, 16) {
                 Ok(value) if value <= 0xFFFF => Ok(value),
-                _ => Err("four hexadecimal digits".into()),
+                _ => Err(say!("four hexadecimal digits")),
             },
-            _ => Err("not typed".into()),
+            _ => Err(Text::Plain("not typed".into())),
         }
     }
 }
@@ -700,7 +705,7 @@ mod tests {
         let interval = named("Joystick", "Report interval");
         assert_eq!(interval.parse("8.333"), Ok(8333));
         assert_eq!(interval.parse(" 8,5 "), Ok(8500));
-        assert_eq!(interval.parse("0"), Err("1 to 100 ms".into()));
+        assert_eq!(interval.parse("0").unwrap_err(), "1 to 100 ms");
         assert!(interval.parse("fast").is_err() && interval.parse("NaN").is_err());
         let mut s = all();
         interval.write(&mut s, 8333);

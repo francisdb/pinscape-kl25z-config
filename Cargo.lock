@@ -2644,6 +2644,8 @@ dependencies = [
  "pinscape-kl25z-core",
  "png",
  "rfd",
+ "serde_json",
+ "sys-locale",
  "tempfile",
  "winresource",
 ]

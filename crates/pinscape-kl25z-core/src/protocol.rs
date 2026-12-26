@@ -1,6 +1,8 @@
 //! The messages on the wire. Reports from the device are taken without a
 //! report ID; the firmware's control interface has none.
 
+use crate::mark;
+
 /// A message to the device is always eight bytes, as an LedWiz takes.
 pub type Command = [u8; 8];
 
@@ -141,13 +143,13 @@ impl Joystick {
 
     pub fn tv_status(&self) -> &'static str {
         match self.tv {
-            0 => "Not reported",
-            1 => "Power is on",
-            2 | 3 => "Power is off",
-            4 => "Power came on, counting down",
-            5 => "The relay is on",
-            6 => "Sending remote control codes",
-            _ => "Unknown",
+            0 => mark!("Not reported"),
+            1 => mark!("Power is on"),
+            2 | 3 => mark!("Power is off"),
+            4 => mark!("Power came on, counting down"),
+            5 => mark!("The relay is on"),
+            6 => mark!("Sending remote control codes"),
+            _ => mark!("Unknown"),
         }
     }
 }
@@ -450,17 +452,17 @@ pub fn parse_buttons(report: &[u8]) -> Option<Vec<bool>> {
 /// The plunger sensor's name, from the first byte of variable 5.
 pub fn sensor_name(kind: u8) -> &'static str {
     match kind {
-        0 => "None",
-        1 => "TSL1410R (image)",
-        3 => "TSL1412S (image)",
-        5 => "Potentiometer",
-        6 => "AEDR-8300 (quadrature)",
-        8 => "TSL1401CL (bar code)",
-        9 => "VL6180X (distance)",
-        10 => "AEAT-6012 (rotary)",
-        11 => "TCD1103 (image)",
-        12 => "VCNL4010 (proximity)",
-        _ => "Unknown sensor",
+        0 => mark!("None"),
+        1 => mark!("TSL1410R (image)"),
+        3 => mark!("TSL1412S (image)"),
+        5 => mark!("Potentiometer"),
+        6 => mark!("AEDR-8300 (quadrature)"),
+        8 => mark!("TSL1401CL (bar code)"),
+        9 => mark!("VL6180X (distance)"),
+        10 => mark!("AEAT-6012 (rotary)"),
+        11 => mark!("TCD1103 (image)"),
+        12 => mark!("VCNL4010 (proximity)"),
+        _ => mark!("Unknown sensor"),
     }
 }
 

@@ -4,9 +4,11 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::say;
 use crate::settings::Settings;
+use crate::text::Text;
 
-type Result<T> = std::result::Result<T, String>;
+type Result<T> = std::result::Result<T, Text>;
 
 /// The KL25Z has this much flash.
 const FLASH: usize = 128 * 1024;
@@ -98,7 +100,7 @@ pub use system::mount;
 
 #[cfg(target_os = "linux")]
 mod system {
-    use super::{Path, PathBuf, Result};
+    use super::{Path, PathBuf, Result, say};
 
     pub fn mounted() -> Vec<PathBuf> {
         fat_drives(&std::fs::read_to_string("/proc/mounts").unwrap_or_default())
@@ -133,13 +135,13 @@ mod system {
             .args(["mount", "--no-user-interaction", "-b"])
             .arg(disk)
             .output()
-            .map_err(|e| format!("can't run udisksctl: {e}"))?;
+            .map_err(|e| say!("can't run {program}: {why}", program = "udisksctl", why = e))?;
         if out.status.success() {
             return Ok(());
         }
-        Err(format!(
-            "can't mount the drive: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
+        Err(say!(
+            "can't mount the drive: {why}",
+            why = String::from_utf8_lossy(&out.stderr).trim()
         ))
     }
 }
@@ -147,7 +149,7 @@ mod system {
 /// Windows and macOS mount every drive that is plugged in.
 #[cfg(not(target_os = "linux"))]
 mod system {
-    use super::{Path, PathBuf, Result};
+    use super::{Path, PathBuf, Result, say};
 
     #[cfg(windows)]
     pub fn mounted() -> Vec<PathBuf> {
@@ -168,7 +170,7 @@ mod system {
     }
 
     pub fn mount(_: &Path) -> Result<()> {
-        Err("the drive is opened by the system itself".into())
+        Err(say!("the drive is opened by the system itself"))
     }
 }
 
@@ -189,14 +191,14 @@ fn after(bytes: &[u8], mark: &[u8]) -> Option<usize> {
 
 impl Image {
     pub fn load(path: &Path) -> Result<Self> {
-        let bytes =
-            std::fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))?;
+        let bytes = std::fs::read(path)
+            .map_err(|e| say!("can't read {path}: {why}", path = path.display(), why = e))?;
         Self::parse(bytes)
     }
 
     pub fn parse(bytes: Vec<u8>) -> Result<Self> {
         if bytes.len() > FLASH {
-            return Err("the file is larger than the KL25Z's memory".into());
+            return Err(say!("the file is larger than the KL25Z's memory"));
         }
         // A program starts with the top of its stack, in RAM, and the
         // address it starts at, in flash.
@@ -207,7 +209,9 @@ impl Image {
         let entry = word(4).is_some_and(|a| a & 1 == 1 && (a as usize) < bytes.len());
         let id = after(&bytes, ID_MARK).is_some_and(|at| at + 16 <= bytes.len());
         if !stack || !entry || !id {
-            return Err("this is not Pinscape Controller firmware for the KL25Z".into());
+            return Err(say!(
+                "this is not Pinscape Controller firmware for the KL25Z"
+            ));
         }
         let build = after(&bytes, BUILD_MARK).and_then(|at| build_name(bytes.get(at..at + 20)?));
         Ok(Self { bytes, build })
@@ -221,12 +225,14 @@ impl Image {
     /// and the settings to start with. False when this firmware has no
     /// room for those.
     fn prepare(&mut self, id: &str, settings: Option<&Settings>) -> Result<bool> {
-        let at = after(&self.bytes, ID_MARK).ok_or("no place for the ID")?;
+        let at = after(&self.bytes, ID_MARK)
+            .ok_or(say!("there is no place for the ID in this firmware"))?;
         for (i, byte) in self.bytes.iter_mut().skip(at).take(16).enumerate() {
             let digits = id
                 .get(i * 2..i * 2 + 2)
-                .ok_or("the drive's ID is too short")?;
-            *byte = u8::from_str_radix(digits, 16).map_err(|_| "the drive's ID is not a number")?;
+                .ok_or(say!("the drive's ID is too short"))?;
+            *byte = u8::from_str_radix(digits, 16)
+                .map_err(|_| say!("the drive's ID is not a number"))?;
         }
         let Some(settings) = settings else {
             return Ok(false);
@@ -287,7 +293,7 @@ pub struct Installed {
 pub fn install(drive: &Drive, mut image: Image, settings: Option<&Settings>) -> Result<Installed> {
     // It may have been unplugged, or swapped for another one.
     if Drive::read(&drive.path).as_ref() != Some(drive) {
-        return Err("the programming port is no longer there".into());
+        return Err(say!("the programming port is no longer there"));
     }
     let with_settings = image.prepare(&drive.id, settings)?;
     let path = drive.path.join("PINSCAPE.BIN");
@@ -297,7 +303,13 @@ pub fn install(drive: &Drive, mut image: Image, settings: Option<&Settings>) -> 
         // The board only gets it once it leaves the cache.
         file.sync_all()
     };
-    write().map_err(|e| format!("can't write to {}: {e}", drive.path.display()))?;
+    write().map_err(|e| {
+        say!(
+            "can't write {path}: {why}",
+            path = drive.path.display(),
+            why = e
+        )
+    })?;
     Ok(Installed { with_settings })
 }
 

@@ -2,6 +2,8 @@
 
 pub use crate::tables::PINS;
 use crate::tables::{BOARD_OUTPUTS, BOARD_PINS};
+use crate::text::Text;
+use crate::{mark, say};
 
 /// Not connected.
 pub const NC: u8 = 0xFF;
@@ -55,12 +57,12 @@ impl Need {
 
     pub fn describe(self) -> &'static str {
         match self {
-            Self::Digital => "a digital pin",
-            Self::Analog => "an analog input",
-            Self::Interrupt => "an interrupt input",
-            Self::Pwm | Self::PwmUnit => "a PWM output",
-            Self::SpiMosi => "an SPI data output (MOSI)",
-            Self::SpiSclk => "an SPI clock output (SCLK)",
+            Self::Digital => mark!("a digital pin"),
+            Self::Analog => mark!("an analog input"),
+            Self::Interrupt => mark!("an interrupt input"),
+            Self::Pwm | Self::PwmUnit => mark!("a PWM output"),
+            Self::SpiMosi => mark!("an SPI data output (MOSI)"),
+            Self::SpiSclk => mark!("an SPI clock output (SCLK)"),
         }
     }
 }
@@ -70,12 +72,12 @@ pub fn find(wire: u8) -> Option<&'static Pin> {
 }
 
 /// "PTE29", also for a pin that is on no header, or "Not connected".
-pub fn name(wire: u8) -> String {
+pub fn name(wire: u8) -> Text {
     let (port, pin) = (wire >> 5, wire & 0x1F);
     if port > 4 {
-        return "Not connected".to_owned();
+        return say!("Not connected");
     }
-    format!("PT{}{pin}", char::from(b'A' + port))
+    Text::Plain(format!("PT{}{pin}", char::from(b'A' + port)))
 }
 
 pub fn parse(name: &str) -> Option<u8> {

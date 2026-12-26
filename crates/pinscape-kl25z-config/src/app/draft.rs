@@ -6,7 +6,11 @@ use std::sync::Arc;
 
 use pinscape_kl25z_core::fields::{FIELDS, Field, Kind};
 use pinscape_kl25z_core::outputs;
+use pinscape_kl25z_core::say;
 use pinscape_kl25z_core::settings::{File, Id, Labels, Settings, apply_factory};
+use pinscape_kl25z_core::text::Text;
+
+use crate::lang::tr;
 
 #[derive(Debug, Clone)]
 pub struct Draft {
@@ -84,20 +88,20 @@ impl Draft {
     }
 
     /// What is wrong with what was typed.
-    pub fn error(&self, index: usize) -> Option<String> {
+    pub fn error(&self, index: usize) -> Option<Text> {
         let (text, field) = (self.typed.get(&index)?, FIELDS.get(index)?);
         field.parse(text).err()
     }
 
     /// Fields that can't be written as they are.
-    pub fn invalid(&self) -> Vec<String> {
+    pub fn invalid(&self) -> Vec<Text> {
         let wrong = self.typed.keys().filter_map(|i| {
             let field = FIELDS.get(*i)?;
-            Some(format!(
-                "{}, {}: {}",
-                field.section,
-                field.name,
-                self.error(*i)?
+            Some(say!(
+                "{section}, {field}: {error}",
+                section: field.section,
+                field: field.name,
+                error: self.error(*i)?
             ))
         });
         wrong.collect()
@@ -142,7 +146,7 @@ impl Draft {
             // More outputs than there is room for.
             self.settings = before;
             if matches!(field.kind, Kind::Number { .. } | Kind::Hex) {
-                self.typed.insert(index, "too many outputs".into());
+                self.typed.insert(index, tr("too many outputs").into());
             }
         }
     }

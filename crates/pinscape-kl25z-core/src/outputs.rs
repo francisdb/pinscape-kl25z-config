@@ -3,7 +3,9 @@
 
 use crate::pins;
 use crate::protocol::{Build, variable};
+use crate::say;
 use crate::settings::{Id, Labels, OUTPUT_LABELS, Settings};
+use crate::text::Text;
 
 pub const DISABLED: u8 = 0;
 pub const PWM: u8 = 1;
@@ -54,22 +56,26 @@ impl Output {
         matches!(self.kind, PWM | TLC5940 | VIRTUAL | TLC59116)
     }
 
-    pub fn describe(self, board: u8) -> String {
+    pub fn describe(self, board: u8) -> Text {
         let plain = match self.kind {
-            DISABLED => return "Off".into(),
-            PWM => format!("{} PWM", pins::name(self.pin)),
-            DIGITAL => format!("{} on/off", pins::name(self.pin)),
-            TLC5940 => format!("TLC5940 {} OUT{}", self.pin / 16 + 1, self.pin % 16),
-            HC595 => format!("74HC595 {} OUT{}", self.pin / 8 + 1, self.pin % 8),
-            VIRTUAL => return "Virtual".into(),
-            TLC59116 => format!("TLC59116 @{} OUT{}", self.pin >> 4, self.pin & 15),
-            kind => format!("Unknown type {kind}"),
+            DISABLED => return say!("Off"),
+            PWM => say!("{pin} PWM", pin: pins::name(self.pin)),
+            DIGITAL => say!("{pin} on/off", pin: pins::name(self.pin)),
+            TLC5940 => Text::Plain(format!(
+                "TLC5940 {} OUT{}",
+                self.pin / 16 + 1,
+                self.pin % 16
+            )),
+            HC595 => Text::Plain(format!("74HC595 {} OUT{}", self.pin / 8 + 1, self.pin % 8)),
+            VIRTUAL => return say!("Virtual"),
+            TLC59116 => Text::Plain(format!("TLC59116 @{} OUT{}", self.pin >> 4, self.pin & 15)),
+            kind => say!("Unknown type {n}", n = kind),
         };
         match pins::board_output(board, self.kind, self.pin) {
             Some((name, place)) if !place.is_empty() && place != name => {
-                format!("{name} ({place})")
+                Text::Plain(format!("{name} ({place})"))
             }
-            Some((name, _)) => name.to_owned(),
+            Some((name, _)) => Text::Plain(name.to_owned()),
             None => plain,
         }
     }
@@ -271,7 +277,9 @@ mod tests {
     }
 
     fn describe(s: &Settings, slot: u8) -> String {
-        Output::get(s, slot).describe(s.byte(Id::one(14), 0))
+        Output::get(s, slot)
+            .describe(s.byte(Id::one(14), 0))
+            .to_string()
     }
 
     #[test]

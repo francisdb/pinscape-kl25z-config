@@ -21,21 +21,23 @@ use super::widgets::{
     title, warning,
 };
 use super::{App, ButtonEdit, Confirm, FileUse, IrEdit, Logic, Message, OutputEdit, draw};
+use crate::lang::{show, tr};
+use crate::tr;
 
 /// A page of settings, once they are read.
 fn page<'a>(app: &'a App, content: impl FnOnce(&'a Draft) -> Piece<'a>) -> Piece<'a> {
     let body = match &app.draft {
         Some(draft) => content(draft),
-        None => card(text("Reading the settings...")),
+        None => card(text(tr("Reading the settings..."))),
     };
-    column![title(app.page.name()), body].spacing(20).into()
+    column![title(tr(app.page.name())), body].spacing(20).into()
 }
 
 /// The remote control codes to choose from, for a button.
 fn code_choice<'a>(d: &Draft, chosen: u8, edit: impl Fn(u8) -> Message + 'a) -> Piece<'a> {
     let name = |slot: u8| match (slot, d.labels.get(IR_LABELS, slot)) {
-        (0, _) => "None".to_owned(),
-        (slot, "") => format!("Code {slot}"),
+        (0, _) => tr("None").to_owned(),
+        (slot, "") => tr!("Code {n}", n = slot),
         (slot, name) => format!("{slot} {name}"),
     };
     let slots = std::iter::once(0).chain(d.settings.slots(variable::IR_CONTROL));
@@ -69,13 +71,13 @@ pub fn buttons(app: &App) -> Piece<'_> {
         let shift = s.byte(Id::one(16), 0);
         let columns = [
             ("", 40.0),
-            ("Pin", 170.0),
-            ("Sends", 210.0),
-            ("Remote code", 110.0),
-            ("Pulse", 45.0),
-            ("Shift", 45.0),
-            ("With Shift, sends", 210.0),
-            ("Remote code", 110.0),
+            (tr("Pin"), 170.0),
+            (tr("Sends"), 210.0),
+            (tr("Remote code"), 110.0),
+            (tr("Pulse"), 45.0),
+            (tr("Shift"), 45.0),
+            (tr("With Shift, sends"), 210.0),
+            (tr("Remote code"), 110.0),
         ];
         let rows = s.slots(variable::BUTTONS).into_iter().map(|slot| {
             let (plain, shifted) = (
@@ -108,7 +110,7 @@ pub fn buttons(app: &App) -> Piece<'_> {
                     Message::Pick(Target::ButtonPin(slot))
                 ),
                 choice(
-                    key.to_string(),
+                    show(&key.into()),
                     210.0,
                     Message::Pick(Target::ButtonKey(slot))
                 ),
@@ -127,7 +129,7 @@ pub fn buttons(app: &App) -> Piece<'_> {
                 )
                 .width(45),
                 choice(
-                    second.to_string(),
+                    show(&second.into()),
                     210.0,
                     Message::Pick(Target::ShiftedKey(slot))
                 ),
@@ -146,8 +148,8 @@ pub fn buttons(app: &App) -> Piece<'_> {
         ));
         column![
             card(column![
-                text("Press a button in the cabinet: its number lights up green."),
-                note("Pulse sends a short press each time the button changes, for a switch such as the coin door."),
+                text(tr("Press a button in the cabinet: its number lights up green.")),
+                note(tr("Pulse sends a short press each time the button changes, for a switch such as the coin door.")),
             ]
             .spacing(4)),
             card(table),
@@ -169,25 +171,27 @@ pub fn outputs(app: &App) -> Piece<'_> {
         let test: Piece = if testable {
             let off = (on > 0).then_some(Message::AllOff);
             row![
-                text("Test the outputs with their switch or slider."),
-                action("All off", off)
+                text(tr("Test the outputs with their switch or slider.")),
+                action(tr("All off"), off)
             ]
             .spacing(GAP)
             .align_y(Alignment::Center)
             .into()
         } else {
-            warning("Write the changes to the controller first, to test the outputs.")
+            warning(tr(
+                "Write the changes to the controller first, to test the outputs.",
+            ))
         };
         let columns = [
             ("", 34.0),
-            ("Name", 140.0),
-            ("Port", 200.0),
-            ("Active low", 65.0),
-            ("Noisy", 45.0),
-            ("Gamma", 50.0),
-            ("Time limit", 265.0),
-            ("Test", 130.0),
-            ("Move", 130.0),
+            (tr("Name"), 140.0),
+            (tr("Port"), 200.0),
+            (tr("Active low"), 65.0),
+            (tr("Noisy"), 45.0),
+            (tr("Gamma"), 50.0),
+            (tr("Time limit"), 265.0),
+            (tr("Test"), 130.0),
+            (tr("Move"), 130.0),
         ];
         let rows = (1..=count).map(|slot| output(app, d, slot, testable));
         let table = column![head(&columns), column(rows).spacing(4)].spacing(8);
@@ -195,19 +199,23 @@ pub fn outputs(app: &App) -> Piece<'_> {
             scrollable::Scrollbar::default(),
         ));
         let night = app.snapshot.joystick.night_mode;
-        let safety = "Coils burn out when they stay on: give them a time limit. Never leave a coil on while testing.";
+        let safety = tr(
+            "Coils burn out when they stay on: give them a time limit. Never leave a coil on while testing.",
+        );
         column![
             card(
                 column![
                     test,
                     checkbox(night)
-                        .label("Night mode")
+                        .label(tr("Night mode"))
                         .on_toggle(|on| Message::Ask(Request::NightMode(on))),
                     note(safety),
                 ]
                 .spacing(GAP)
             ),
-            card(column![table, action("Add an output", Some(Message::AddOutput))].spacing(GAP)),
+            card(
+                column![table, action(tr("Add an output"), Some(Message::AddOutput))].spacing(GAP)
+            ),
         ]
         .spacing(20)
         .into()
@@ -257,7 +265,7 @@ fn output<'a>(app: &'a App, d: &'a Draft, slot: u8, testable: bool) -> Piece<'a>
             kind,
             steps(false, |i, _| format!("{} ms", outputs::chime_ms(i))),
             steps(true, |i, _| if i == 0 {
-                "Forever".into()
+                tr("Forever").into()
             } else {
                 format!("{} ms", outputs::chime_ms(i))
             }),
@@ -277,7 +285,7 @@ fn output<'a>(app: &'a App, d: &'a Draft, slot: u8, testable: bool) -> Piece<'a>
     } else {
         let to = if level > 0 { 0 } else { 255 };
         small(
-            if level > 0 { "On" } else { "Off" },
+            if level > 0 { tr("On") } else { tr("Off") },
             Some(edit(OutputEdit::Level(to))),
         )
     };
@@ -287,7 +295,7 @@ fn output<'a>(app: &'a App, d: &'a Draft, slot: u8, testable: bool) -> Piece<'a>
             OutputEdit::Name(t)
         )),
         choice(
-            o.describe(board),
+            show(&o.describe(board)),
             200.0,
             Message::Pick(Target::OutputPort(slot))
         ),
@@ -297,9 +305,9 @@ fn output<'a>(app: &'a App, d: &'a Draft, slot: u8, testable: bool) -> Piece<'a>
         container(limit).width(265),
         container(test).width(130),
         row![
-            small("Up", Some(edit(OutputEdit::Up))),
-            small("Dn", Some(edit(OutputEdit::Down))),
-            small("X", Some(edit(OutputEdit::Remove))),
+            small(tr("Up"), Some(edit(OutputEdit::Up))),
+            small(tr("Dn"), Some(edit(OutputEdit::Down))),
+            small(tr("X"), Some(edit(OutputEdit::Remove))),
         ]
         .spacing(4)
         .width(130),
@@ -314,42 +322,51 @@ pub fn remote(app: &App) -> Piece<'_> {
         let s = &app.snapshot;
         let learn = (!s.learning).then_some(Message::Ask(Request::LearnIr));
         let found: Piece = match &s.learned {
-            _ if s.learning => {
-                text("Listening: hold the remote at the receiver and keep its button down.").into()
-            }
+            _ if s.learning => text(tr(
+                "Listening: hold the remote at the receiver and keep its button down.",
+            ))
+            .into(),
             Some(Learning::Learned(code)) => {
                 let name = ir::protocol_name(code.protocol);
-                text(format!(
-                    "Learned {code} ({name}). Use it in one of the codes below."
+                text(tr!(
+                    "Learned {code} ({protocol}). Use it in one of the codes below.",
+                    code = code,
+                    protocol: name
                 ))
                 .into()
             }
-            Some(_) => warning("No code was recognized in ten seconds."),
-            None => note("It needs a receiver, set up at the bottom of this page."),
+            Some(_) => warning(tr("No code was recognized in ten seconds.")),
+            None => note(tr(
+                "It needs a receiver, set up at the bottom of this page.",
+            )),
         };
-        let mut top = column![heading("Learn a code"), row![action("Learn", learn)], found];
+        let mut top = column![
+            heading(tr("Learn a code")),
+            row![action(tr("Learn"), learn)],
+            found
+        ];
         if !s.signal.is_empty() {
             top = top.push(draw::signal(&s.signal));
         }
         let try_out = column![
-            heading("Try a code"),
+            heading(tr("Try a code")),
             row![
                 entry("1.0.20DF10EF", &app.code, 260.0, Message::TypeCode),
-                action("Send", Some(Message::SendCode(app.code.clone()))),
+                action(tr("Send"), Some(Message::SendCode(app.code.clone()))),
             ]
             .spacing(GAP)
             .align_y(Alignment::Center),
-            note("Protocol, flags and code, in hex."),
+            note(tr("Protocol, flags and code, in hex.")),
         ];
         let learned = matches!(s.learned, Some(Learning::Learned(_)));
         let columns = [
             ("", 34.0),
-            ("Name", 150.0),
-            ("Code", 200.0),
+            (tr("Name"), 150.0),
+            (tr("Code"), 200.0),
             ("", 120.0),
-            ("Send at power on", 110.0),
-            ("Ditto codes", 75.0),
-            ("Receiving it sends", 210.0),
+            (tr("Send at power on"), 110.0),
+            (tr("Ditto codes"), 75.0),
+            (tr("Receiving it sends"), 210.0),
         ];
         let rows = d
             .settings
@@ -374,17 +391,17 @@ pub fn remote(app: &App) -> Piece<'_> {
                     entry("", d.labels.get(IR_LABELS, slot), 150.0, move |t| edit(
                         IrEdit::Name(t)
                     )),
-                    entry("None", &shown, 200.0, move |t| edit(IrEdit::Code(t))),
+                    entry(tr("None"), &shown, 200.0, move |t| edit(IrEdit::Code(t))),
                     row![
-                        small("Use", learned.then_some(edit(IrEdit::Learned))),
-                        small("Send", (!empty).then_some(edit(IrEdit::Send))),
+                        small(tr("Use"), learned.then_some(edit(IrEdit::Learned))),
+                        small(tr("Send"), (!empty).then_some(edit(IrEdit::Send))),
                     ]
                     .spacing(4)
                     .width(120),
                     tick(ir::TV_ON, 110.0),
                     tick(ir::DITTOS, 75.0),
                     choice(
-                        stored.key.to_string(),
+                        show(&stored.key.into()),
                         210.0,
                         Message::Pick(Target::IrKey(slot))
                     ),
@@ -411,15 +428,17 @@ pub fn tv(app: &App) -> Piece<'_> {
         column![
             card(
                 column![
-                    heading("Now"),
-                    fact("Status", app.snapshot.joystick.tv_status()),
+                    heading(tr("Now")),
+                    fact(tr("Status"), tr(app.snapshot.joystick.tv_status())),
                     row![
-                        action("Relay on", relay(Relay::On)),
-                        action("Relay off", relay(Relay::Off)),
-                        action("Pulse, as at power on", relay(Relay::Pulse)),
+                        action(tr("Relay on"), relay(Relay::On)),
+                        action(tr("Relay off"), relay(Relay::Off)),
+                        action(tr("Pulse, as at power on"), relay(Relay::Pulse)),
                     ]
                     .spacing(GAP),
-                    note("Codes to send at power on are set up under Remote control."),
+                    note(tr(
+                        "Codes to send at power on are set up under Remote control."
+                    )),
                 ]
                 .spacing(GAP)
             ),
@@ -435,24 +454,27 @@ pub fn settings(app: &App) -> Piece<'_> {
         let mut content = column![].spacing(20);
         let problems = app.problems();
         if !problems.is_empty() {
-            let list =
-                column![heading("Pins to look at")].extend(problems.into_iter().map(warning));
+            let list = column![heading(tr("Pins to look at"))]
+                .extend(problems.iter().map(|p| warning(show(p))));
             content = content.push(card(list.spacing(6)));
         }
         if d.settings.byte(Id::one(1), 1) == 0xFA {
-            content = content.push(note(
+            content = content.push(note(tr(
                 "LedWiz unit 1 is product ID 00F0, unit 2 is 00F1, and so on.",
-            ));
+            )));
         }
         let boards = BOARDS.iter().filter_map(|(id, name)| {
             let id = u8::try_from(*id).ok()?;
-            Some(small(*name, Some(Message::Confirm(Confirm::Factory(id)))))
+            Some(small(
+                tr(name),
+                Some(Message::Confirm(Confirm::Factory(id))),
+            ))
         });
         let factory = column![
-            heading("Factory settings"),
-            note(
+            heading(tr("Factory settings")),
+            note(tr(
                 "Sets up the buttons, outputs and pins for a board. Nothing is written until you say so."
-            ),
+            )),
             row(boards).spacing(6).wrap(),
         ];
         // These have a page of their own.
@@ -486,34 +508,37 @@ pub fn backup(app: &App) -> Piece<'_> {
             .map(|path| {
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
                 let load = Message::File(FileUse::LoadBackup, Some(path.clone()));
-                row![text(name).width(Length::Fill), small("Load", Some(load))]
-                    .spacing(GAP)
-                    .into()
+                row![
+                    text(name).width(Length::Fill),
+                    small(tr("Load"), Some(load))
+                ]
+                .spacing(GAP)
+                .into()
             })
             .collect();
         let mut automatic = column![
-            heading("Automatic backups"),
-            note(
+            heading(tr("Automatic backups")),
+            note(tr(
                 "Made before settings are written and before firmware is installed. The name is the CPU ID and the time."
-            ),
+            )),
         ];
         if list.is_empty() {
-            automatic = automatic.push(text("None yet"));
+            automatic = automatic.push(text(tr("None yet")));
         }
         column![
             card(
                 column![
-                    heading("Back up"),
-                    text("Writes every setting on the controller to a file, which the Windows tool can also read."),
-                    action("Save as...", Some(Message::Browse(FileUse::SaveBackup))),
+                    heading(tr("Back up")),
+                    text(tr("Writes every setting on the controller to a file, which the Windows tool can also read.")),
+                    action(tr("Save as..."), Some(Message::Browse(FileUse::SaveBackup))),
                 ]
                 .spacing(GAP)
             ),
             card(
                 column![
-                    heading("Restore"),
-                    text("Loads a file into this window. Look it over, then write it to the controller."),
-                    action("Open a file...", Some(Message::Browse(FileUse::LoadBackup))),
+                    heading(tr("Restore")),
+                    text(tr("Loads a file into this window. Look it over, then write it to the controller.")),
+                    action(tr("Open a file..."), Some(Message::Browse(FileUse::LoadBackup))),
                 ]
                 .spacing(GAP)
             ),
@@ -529,14 +554,14 @@ pub fn picker(app: &App) -> Option<Piece<'_>> {
     let mut content = column![heading(picker.title.as_str())].spacing(GAP);
     if picker.is_for_a_key() {
         let label = if picker.listening {
-            "Press a key now, or click here to choose"
+            tr("Press a key now, or click here to choose")
         } else {
-            "Press a key instead"
+            tr("Press a key instead")
         };
         content = content.push(small(label, Some(Message::Listen)));
     }
     if !picker.listening {
-        let filter = text_input("Search", &picker.filter)
+        let filter = text_input(tr("Search"), &picker.filter)
             .id("filter")
             .on_input(Message::Filter);
         let items = picker.shown().map(|item| {
@@ -555,7 +580,7 @@ pub fn picker(app: &App) -> Option<Piece<'_>> {
             .push(filter)
             .push(scrollable(column(items)).height(420));
     }
-    let content = content.push(action("Cancel", Some(Message::Cancel)));
+    let content = content.push(action(tr("Cancel"), Some(Message::Cancel)));
     Some(
         container(content)
             .padding(24)

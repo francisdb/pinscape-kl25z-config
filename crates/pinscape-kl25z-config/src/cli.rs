@@ -15,6 +15,7 @@ use pinscape_kl25z_core::settings::Settings;
 use pinscape_kl25z_core::store::{self, Store};
 
 use crate::app::Page;
+use crate::lang::{self, Language};
 
 /// Config tool for the Pinscape Controller on a KL25Z. Opens a window
 /// when no command is given.
@@ -36,6 +37,10 @@ pub struct Options {
     /// as in a cabinet, is enlarged to fit when this is left out.
     #[arg(long, value_name = "FACTOR", value_parser = zoom)]
     pub zoom: Option<f32>,
+    /// The language of the window, such as `en`. Left out, it is the one
+    /// chosen in the window, or else that of the system.
+    #[arg(long, value_name = "CODE", value_parser = language)]
+    pub language: Option<&'static Language>,
     /// Write a picture of the window to a PNG file and quit.
     #[arg(long, value_name = "FILE")]
     pub screenshot: Option<PathBuf>,
@@ -46,6 +51,13 @@ fn zoom(text: &str) -> Result<f32, String> {
         Ok(factor) if (0.5..=4.0).contains(&factor) => Ok(factor),
         _ => Err("a number from 0.5 to 4".into()),
     }
+}
+
+fn language(code: &str) -> Result<&'static Language, String> {
+    lang::find(code).ok_or_else(|| {
+        let codes: Vec<&str> = lang::all().iter().map(|l| l.code).collect();
+        format!("the languages are: {}", codes.join(", "))
+    })
 }
 
 #[derive(Debug, Clone, Subcommand)]

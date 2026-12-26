@@ -7,6 +7,7 @@ use hidapi::{HidApi, HidDevice};
 
 use crate::device::{Error, Result, Transport};
 use crate::protocol::Command;
+use crate::say;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
@@ -17,7 +18,7 @@ pub struct Found {
 }
 
 fn io(e: hidapi::HidError) -> Error {
-    Error::Io(e.to_string())
+    Error::Io(e.to_string().into())
 }
 
 /// The control interface of every controller plugged in. The USB IDs are
@@ -66,15 +67,16 @@ pub struct Usb(HidDevice);
 pub fn open(found: &Found) -> Result<Usb> {
     let api = HidApi::new().map_err(io)?;
     api.open_path(&found.path).map(Usb).map_err(|e| {
-        let help = if cfg!(target_os = "linux") {
-            ". If that is about permission, install the udev rule from the README"
+        let path = found.path.to_string_lossy();
+        Error::Io(if cfg!(target_os = "linux") {
+            say!(
+                "can't open {path}: {why}. If that is about permission, install the udev rule from the README",
+                path = path,
+                why = e,
+            )
         } else {
-            ""
-        };
-        Error::Io(format!(
-            "can't open {}: {e}{help}",
-            found.path.to_string_lossy()
-        ))
+            say!("can't open {path}: {why}", path = path, why = e)
+        })
     })
 }
 

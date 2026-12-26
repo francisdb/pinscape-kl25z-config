@@ -9,6 +9,8 @@ use pinscape_kl25z_core::settings::Id;
 use super::draft::Draft;
 use super::picker::{Target, value_key};
 use super::{App, Message};
+use crate::lang::{show, tr};
+use crate::tr;
 
 pub type Piece<'a> = Element<'a, Message>;
 
@@ -97,7 +99,10 @@ pub fn choice<'a>(label: String, width: f32, message: Message) -> Piece<'a> {
         .into()
 }
 
-pub fn fact<'a>(name: &'a str, value: impl text::IntoFragment<'a>) -> Piece<'a> {
+pub fn fact<'a>(
+    name: impl text::IntoFragment<'a>,
+    value: impl text::IntoFragment<'a>,
+) -> Piece<'a> {
     row![text(name).width(170), text(value)].spacing(GAP).into()
 }
 
@@ -107,8 +112,8 @@ pub fn pin_label(app: &App, pin: u8) -> String {
         .as_ref()
         .map_or(0, |d| d.settings.byte(Id::one(14), 0));
     match pins::board_pin(board, pin) {
-        Some(name) => format!("{} ({name})", pins::name(pin)),
-        None => pins::name(pin),
+        Some(name) => format!("{} ({name})", show(&pins::name(pin))),
+        None => show(&pins::name(pin)),
     }
 }
 
@@ -130,20 +135,23 @@ pub fn field<'a>(app: &'a App, draft: &'a Draft, index: usize, field: &'static F
             .into(),
         Kind::Number { unit, .. } => {
             let input = text_input("", &draft.text(index, field)).width(100);
-            row![input.on_input(move |t| Message::Type(index, t)), text(unit)]
-                .spacing(8)
-                .align_y(Alignment::Center)
-                .into()
+            row![
+                input.on_input(move |t| Message::Type(index, t)),
+                text(tr(unit))
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .into()
         }
         Kind::Hex => {
             let input = text_input("", &draft.text(index, field)).width(100);
             input.on_input(move |t| Message::Type(index, t)).into()
         }
         Kind::Choice(options) => {
-            let options: Vec<Option_> = options.iter().map(|o| Option_(o.0, o.1)).collect();
+            let options: Vec<Option_> = options.iter().map(|o| Option_(o.0, tr(o.1))).collect();
             let chosen = options.iter().find(|o| o.0 == value).copied();
             pick_list(options, chosen, move |o| Message::Set(index, o.0))
-                .placeholder(format!("Unknown ({value})"))
+                .placeholder(tr!("Unknown ({value})", value = value))
                 .width(280)
                 .into()
         }
@@ -156,17 +164,17 @@ pub fn field<'a>(app: &'a App, draft: &'a Draft, index: usize, field: &'static F
             )
         }
         Kind::Key => choice(
-            value_key(value).to_string(),
+            show(&value_key(value).into()),
             280.0,
             Message::Pick(Target::Field(index)),
         ),
     };
     let help: Piece = match draft.error(index) {
-        Some(error) => warning(format!("Must be {error}")),
-        None => note(field.help),
+        Some(error) => warning(tr!("Must be {what}", what: error)),
+        None => note(tr(field.help)),
     };
     row![
-        text(field.name).width(210),
+        text(tr(field.name)).width(210),
         container(control).width(290),
         container(help).width(Length::Fill)
     ]
@@ -186,7 +194,7 @@ pub fn section<'a>(app: &'a App, name: &'static str) -> Option<Piece<'a>> {
         return None;
     }
     Some(card(
-        column![heading(name), column(fields).spacing(8)].spacing(GAP),
+        column![heading(tr(name)), column(fields).spacing(8)].spacing(GAP),
     ))
 }
 

@@ -3,9 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::say;
 use crate::settings::{File, Labels, Settings};
+use crate::text::Text;
 
-type Result<T> = std::result::Result<T, String>;
+type Result<T> = std::result::Result<T, Text>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Store {
@@ -65,6 +67,21 @@ impl Store {
 
     pub fn save_labels(&self, cpu: &str, labels: &Labels) -> Result<()> {
         write(&self.labels_path(cpu), &labels.to_json())
+    }
+
+    fn language_path(&self) -> PathBuf {
+        self.folder.join("language")
+    }
+
+    /// The code of the language that was chosen for the window; none when
+    /// it is to follow the system.
+    pub fn language(&self) -> Option<String> {
+        let code = std::fs::read_to_string(self.language_path()).ok()?;
+        Some(code.trim().to_owned()).filter(|c| !c.is_empty())
+    }
+
+    pub fn save_language(&self, code: Option<&str>) -> Result<()> {
+        write(&self.language_path(), code.unwrap_or_default())
     }
 
     fn last(&self) -> PathBuf {
@@ -166,8 +183,10 @@ fn save_with(
 
 pub fn load(path: &Path) -> Result<File> {
     // Bytes that are no text are replaced, and then don't parse.
-    let bytes = std::fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))?;
-    File::parse(&String::from_utf8_lossy(&bytes)).map_err(|e| format!("{}: {e}", path.display()))
+    let bytes = std::fs::read(path)
+        .map_err(|e| say!("can't read {path}: {why}", path = path.display(), why = e))?;
+    File::parse(&String::from_utf8_lossy(&bytes))
+        .map_err(|e| say!("{path}: {why}", path = path.display(), why: e))
 }
 
 /// Files in a folder with this extension, the last by name first.
@@ -209,7 +228,7 @@ pub fn write(path: &Path, text: &str) -> Result<()> {
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| std::fs::write(&new, text))
         .and_then(|()| std::fs::rename(&new, path))
-        .map_err(|e| format!("can't write {}: {e}", path.display()))
+        .map_err(|e| say!("can't write {path}: {why}", path = path.display(), why = e))
 }
 
 #[cfg(test)]
@@ -267,6 +286,17 @@ mod tests {
     }
 
     #[test]
+    fn the_chosen_language_is_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().join("data"));
+        assert_eq!(store.language(), None);
+        store.save_language(Some("nl")).unwrap();
+        assert_eq!(store.language().as_deref(), Some("nl"));
+        store.save_language(None).unwrap();
+        assert_eq!(store.language(), None);
+    }
+
+    #[test]
     fn an_id_can_not_leave_the_folder() {
         assert_eq!(plain("../../etc"), "etc");
         assert_eq!(plain("/"), "unknown");
@@ -279,7 +309,7 @@ mod tests {
         std::fs::write(&file, "x").unwrap();
         assert!(write(&file.join("below"), "y").is_err());
         assert!(load(&folder.path().join("none")).is_err());
-        assert!(load(&file).unwrap_err().contains("file"));
+        assert!(load(&file).unwrap_err().to_string().contains("file"));
         assert!(list(&folder.path().join("none"), "bin").is_empty());
     }
 }
