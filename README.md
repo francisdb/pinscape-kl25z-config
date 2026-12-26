@@ -1,4 +1,4 @@
-# Pinscape KL25Z Config
+# <img src="crates/pinscape-kl25z-config/assets/icon.svg" width="36" alt=""> Pinscape KL25Z Config
 
 Set up and test the Pinscape Controller on a KL25Z from Linux, macOS or Windows, in a window or on the command line.
 
