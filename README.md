@@ -2,7 +2,7 @@
 
 Set up and test the Pinscape Controller on a KL25Z from Linux, in a window or on the command line.
 
-**This is a Rust port of the Windows [Pinscape Config Tool](https://github.com/mjrgh/PinscapeConfigTool) by M J Roberts**, who also wrote the [Pinscape Controller](https://github.com/mjrgh/Pinscape_Controller) firmware it talks to. It is not an official Pinscape project, and not for Pinscape Pico, which has tools of its own.
+**This is a Rust port of the Windows [Pinscape Config Tool](https://github.com/mjrgh/PinscapeConfigTool) by M J Roberts**, who also wrote the [Pinscape Controller](https://github.com/mjrgh/Pinscape_Controller) firmware it talks to. It is not an official Pinscape project, and not for [Pinscape Pico](https://github.com/mjrgh/PinscapePico), which has tools of its own.
 
 ![The Plunger page: calibration, and a live view of the sensor](docs/plunger.png)
 
