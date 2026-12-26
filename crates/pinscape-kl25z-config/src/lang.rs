@@ -10,7 +10,10 @@ use pinscape_kl25z_core::text::Text;
 
 /// Code, name and file. To add a language, translate a copy of
 /// `lang/en.json` and add it here.
-const FILES: &[(&str, &str, &str)] = &[("en", "English", "{}")];
+const FILES: &[(&str, &str, &str)] = &[
+    ("en", "English", "{}"),
+    ("fr", "Français", include_str!("../lang/fr.json")),
+];
 
 #[derive(Debug)]
 pub struct Language {

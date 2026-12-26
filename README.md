@@ -11,6 +11,7 @@ Set up and test the Pinscape Controller on a KL25Z from Linux, macOS or Windows,
 - Buttons, outputs with testing, remote control codes with learning, TV ON
 - Every other setting, factory settings for the known boards, and a check for pins that clash
 - Backup and restore in the Windows tool's `.psconfig` format
+- In English and French
 - Installing firmware. The controller gets its settings back, also when its two USB ports are connected one after the other
 
 ## Status
@@ -97,4 +98,4 @@ A review of the controller's firmware is in [docs/firmware-review.md](docs/firmw
 
 ## License
 
-MIT, as the Windows tool. The tables and factory settings are M J Roberts' work.
+MIT, as the Windows tool. The tables and factory settings are M J Roberts' work. The French uses the terms of [Fabrice NLN's translation](https://github.com/mjrgh/PinscapeConfigTool/pull/17) of the Windows tool.
