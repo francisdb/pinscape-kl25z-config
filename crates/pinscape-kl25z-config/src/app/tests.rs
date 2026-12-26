@@ -447,7 +447,7 @@ fn factory_settings_are_asked_about() {
 fn closing_with_changes_asks_first() {
     let mut rig = Rig::on(Page::Settings);
     rig.send(Message::Button(1, ButtonEdit::Shift(true)));
-    rig.send(Message::CloseWindow);
+    rig.click("Quit");
     assert!(rig.shows("Close without writing?"));
     rig.click("Cancel");
     assert!(rig.app.confirm.is_none());

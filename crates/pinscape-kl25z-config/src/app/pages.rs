@@ -67,7 +67,12 @@ fn menu(app: &App) -> Piece<'_> {
             .into()
     });
     let pages = scrollable(column(pages).spacing(2)).height(Length::Fill);
-    container(column![pages, language(app)].spacing(GAP))
+    // Without a title bar, as on some Linux desktops, this is the way out.
+    let quit = button(text(tr("Quit")))
+        .width(Length::Fill)
+        .style(button::secondary)
+        .on_press(Message::CloseWindow);
+    container(column![pages, language(app), quit].spacing(GAP))
         .padding(10)
         .width(200)
         .into()
