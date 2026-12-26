@@ -2634,7 +2634,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pinscape-kl25z-config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "env_logger",
@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "pinscape-kl25z-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "hidapi",
