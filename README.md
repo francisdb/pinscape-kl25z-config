@@ -26,7 +26,7 @@ cargo run --release
 cargo run --release -- --demo    # with a simulated controller
 ```
 
-Ready-made builds for Linux (x86 and ARM), Windows and both kinds of Mac are attached to each [CI run](https://github.com/francisdb/pinscape-kl25z-config/actions/workflows/ci.yml), under Artifacts. They are not signed, so macOS blocks them until you allow it:
+Ready-made builds for Linux (x86 and ARM), Windows and both kinds of Mac are on the [releases page](https://github.com/francisdb/pinscape-kl25z-config/releases). They are not signed, so macOS blocks them until you allow it:
 
 ```sh
 xattr -d com.apple.quarantine pinscape-kl25z-config
