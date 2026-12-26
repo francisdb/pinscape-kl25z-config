@@ -25,7 +25,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, name: linux-x86_64 }
+          # Pinned to stay compatible with VPinOS, which is Debian 13: a
+          # program does not start on a system with an older glibc than the
+          # one it was built with, and that of Ubuntu 24.04 is old enough.
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, name: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, name: linux-aarch64 }
           - { os: macos-latest, target: aarch64-apple-darwin, name: macos-apple-silicon }
           - { os: macos-latest, target: x86_64-apple-darwin, name: macos-intel }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x86_64 }
@@ -50,8 +54,21 @@ jobs:
           cp README.md LICENSE "$name/"
           if [ "$RUNNER_OS" = Linux ]; then cp packaging/udev/*.rules "$name/"; fi
           tar -czf "$name.tar.gz" "$name"
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
+        with:
+          tool: cargo-deb
+      - name: Debian package
+        if: runner.os == 'Linux'
+        run: |
+          cargo deb --no-build --locked -p pinscape-kl25z-config --target ${{ matrix.target }} --output .
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ./*.deb
+          pinscape-kl25z-config --demo info
       - uses: actions/upload-artifact@v7
         with:
           name: pinscape-kl25z-config-${{ matrix.name }}
-          path: pinscape-kl25z-config-${{ matrix.name }}.tar.gz
+          path: |
+            pinscape-kl25z-config-${{ matrix.name }}.tar.gz
+            *.deb
           if-no-files-found: error

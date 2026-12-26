@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Pinscape Config for KL25Z
+Comment=Set up and test a Pinscape Controller
+Exec=pinscape-kl25z-config
+Icon=input-gaming
+Categories=Settings;HardwareSettings;

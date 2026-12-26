@@ -26,13 +26,19 @@ cargo run --release
 cargo run --release -- --demo    # with a simulated controller
 ```
 
-Ready-made builds for Linux, Windows and both kinds of Mac are attached to each [CI run](https://github.com/francisdb/pinscape-kl25z-config/actions/workflows/ci.yml), under Artifacts. They are not signed, so macOS blocks them until you allow it:
+Ready-made builds for Linux (x86 and ARM), Windows and both kinds of Mac are attached to each [CI run](https://github.com/francisdb/pinscape-kl25z-config/actions/workflows/ci.yml), under Artifacts. They are not signed, so macOS blocks them until you allow it:
 
 ```sh
 xattr -d com.apple.quarantine pinscape-kl25z-config
 ```
 
-On Linux, access to the controller without root needs the udev rule:
+The `.deb` is for Debian 13, Ubuntu 24.04 and newer. It also gives access to the controller and adds the tool to the menu:
+
+```sh
+sudo apt install ./pinscape-kl25z-config_*.deb
+```
+
+On Linux without the `.deb`, access to the controller without root needs the udev rule:
 
 ```sh
 sudo cp packaging/udev/70-pinscape-kl25z.rules /etc/udev/rules.d/

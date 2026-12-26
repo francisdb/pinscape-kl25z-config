@@ -1,0 +1,7 @@
+#!/bin/sh
+# Applies the udev rule to a controller that is already connected.
+set -e
+if [ "$1" = configure ] && command -v udevadm >/dev/null; then
+    udevadm control --reload || true
+    udevadm trigger --subsystem-match=hidraw || true
+fi
