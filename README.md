@@ -26,7 +26,7 @@ cargo run --release
 cargo run --release -- --demo    # with a simulated controller
 ```
 
-Ready-made builds for Linux (x86 and ARM), Windows and both kinds of Mac are attached to each [CI run](https://github.com/francisdb/pinscape-kl25z-config/actions/workflows/ci.yml), under Artifacts. They are not signed, so macOS blocks them until you allow it:
+Ready-made builds for Linux (x86 and ARM), Windows and both kinds of Mac are on the [releases page](https://github.com/francisdb/pinscape-kl25z-config/releases). They are not signed, so macOS blocks them until you allow it:
 
 ```sh
 xattr -d com.apple.quarantine pinscape-kl25z-config
@@ -82,6 +82,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 cargo run -- --demo --page plunger --screenshot plunger.png
 ```
+
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: app icon` or `fix: plunger scale`. [release-plz](https://release-plz.dev) makes the next version and the changelog from them.
 
 `tools/generate-tables.mjs` makes the pin, key and board tables from the Windows tool's sources.
 
