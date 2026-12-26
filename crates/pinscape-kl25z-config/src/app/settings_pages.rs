@@ -363,7 +363,7 @@ pub fn remote(app: &App) -> Piece<'_> {
             ("", 34.0),
             (tr("Name"), 150.0),
             (tr("Code"), 200.0),
-            ("", 120.0),
+            ("", 170.0),
             (tr("Send at power on"), 110.0),
             (tr("Ditto codes"), 75.0),
             (tr("Receiving it sends"), 210.0),
@@ -397,7 +397,7 @@ pub fn remote(app: &App) -> Piece<'_> {
                         small(tr("Send"), (!empty).then_some(edit(IrEdit::Send))),
                     ]
                     .spacing(4)
-                    .width(120),
+                    .width(170),
                     tick(ir::TV_ON, 110.0),
                     tick(ir::DITTOS, 75.0),
                     choice(
