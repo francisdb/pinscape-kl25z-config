@@ -135,7 +135,10 @@ mod system {
             .args(["mount", "--no-user-interaction", "-b"])
             .arg(disk)
             .output()
-            .map_err(|e| say!("can't run {program}: {why}", program = "udisksctl", why = e))?;
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => say!("the package udisks2 is not installed"),
+                _ => say!("can't run {program}: {why}", program = "udisksctl", why = e),
+            })?;
         if out.status.success() {
             return Ok(());
         }
