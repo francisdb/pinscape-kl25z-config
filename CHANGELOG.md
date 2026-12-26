@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/francisdb/pinscape-kl25z-config/compare/v0.2.0...v0.2.1) - 2026-12-26
+
+### Added
+
+- Quit button in the window ([#15](https://github.com/francisdb/pinscape-kl25z-config/pull/15))
+
+### Fixed
+
+- the Debian package requires udisks2 ([#16](https://github.com/francisdb/pinscape-kl25z-config/pull/16))
+
 ## [0.2.0](https://github.com/francisdb/pinscape-kl25z-config/compare/v0.1.0...v0.2.0) - 2026-12-26
 
 ### Added
