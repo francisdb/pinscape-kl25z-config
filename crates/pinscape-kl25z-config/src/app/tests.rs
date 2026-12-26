@@ -401,3 +401,9 @@ fn a_zoom_that_was_asked_for_stays() {
     rig.send(Message::Resized(iced::Size::new(2160.0, 3840.0)));
     assert!((rig.app.zoom() - 1.2).abs() < 0.001);
 }
+
+#[test]
+fn the_window_has_an_icon() {
+    let (_, size) = window_settings().icon.unwrap().into_raw();
+    assert_eq!((size.width, size.height), (128, 128));
+}
