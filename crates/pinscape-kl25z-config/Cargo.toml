@@ -1,0 +1,23 @@
+[package]
+name = "pinscape-kl25z-config"
+description = "Config tool for the Pinscape Controller on a KL25Z"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pinscape-kl25z-core = { path = "../pinscape-kl25z-core" }
+iced.workspace = true
+log.workspace = true
+clap = { version = "4", features = ["derive"] }
+env_logger = "0.11"
+png = "0.18"
+rfd = "0.17"
+
+[dev-dependencies]
+iced_test.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

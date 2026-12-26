@@ -1,0 +1,3 @@
+# Pinscape Controller (KL25Z): lets the logged-in user open its HID
+# interface. By product name, as its USB IDs are configurable.
+SUBSYSTEM=="hidraw", ATTRS{product}=="Pinscape Controller", TAG+="uaccess"

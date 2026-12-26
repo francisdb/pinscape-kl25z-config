@@ -1,0 +1,23 @@
+[package]
+name = "pinscape-kl25z-core"
+description = "Talks to a Pinscape Controller on a KL25Z: protocol, device access and a simulated board, without a window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+log.workspace = true
+# The Rust hidraw backend on Linux, so there is no C library to install.
+hidapi = { version = "2.6", default-features = false, features = ["linux-native-basic-udev"] }
+# The local time in the names of backups.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+# Only for the firmware download, which its site offers over plain HTTP.
+ureq = { version = "3", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
