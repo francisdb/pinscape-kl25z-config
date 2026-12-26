@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7fe0"/>
+      <stop offset="1" stop-color="#1b4fa8"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="22" width="192" height="226" rx="22" fill="url(#board)"/>
+  <!-- The two USB ports. -->
+  <g fill="#aeb8ca">
+    <rect x="62" y="6" width="48" height="46" rx="6"/>
+    <rect x="146" y="6" width="48" height="46" rx="6"/>
+  </g>
+  <!-- The pin headers. -->
+  <g fill="#14203c">
+    <rect x="42" y="66" width="28" height="132" rx="6"/>
+    <rect x="186" y="66" width="28" height="132" rx="6"/>
+  </g>
+  <path d="M56 82v104M200 82v104" stroke="#ffc83d" stroke-width="13" stroke-linecap="round" stroke-dasharray="0 26"/>
+  <!-- The chip, with its legs. -->
+  <path d="M106 90v84M128 90v84M150 90v84M86 110h84M86 132h84M86 154h84" stroke="#d5dbe6" stroke-width="9"/>
+  <rect x="94" y="98" width="68" height="68" rx="8" fill="#14203c"/>
+  <circle cx="110" cy="114" r="6" fill="#d5dbe6"/>
+  <!-- The touch slider. -->
+  <rect x="84" y="210" width="88" height="20" rx="10" fill="#ffc83d"/>
+</svg>

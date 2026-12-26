@@ -1,6 +1,6 @@
 use clap::Parser;
 use pinscape_kl25z_config::{
-    app::{App, WIDTH},
+    app::{App, window_settings},
     cli,
 };
 
@@ -24,10 +24,8 @@ fn main() -> std::process::ExitCode {
         .title(App::title)
         .theme(App::theme)
         .scale_factor(App::zoom)
-        // Unwritten settings are asked about, and outputs switched off.
-        .exit_on_close_request(false)
         .subscription(App::subscription)
-        .window_size((WIDTH, 860.0));
+        .window(window_settings());
     match window.run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
