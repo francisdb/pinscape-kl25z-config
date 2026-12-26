@@ -1,5 +1,8 @@
 //! Keys and joystick buttons, as a button or a remote control sends them.
 
+use crate::say;
+use crate::text::Text;
+
 pub use crate::tables::{KEYS, MEDIA_KEYS};
 
 /// What is sent to the PC: a type and a code, as the protocol has them.
@@ -32,23 +35,29 @@ impl Key {
     }
 }
 
-impl std::fmt::Display for Key {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let code = self.code;
-        match self.kind {
-            0 => f.write_str("None"),
-            1 => write!(f, "Joystick {code}"),
+impl From<Key> for Text {
+    fn from(Key { kind, code }: Key) -> Self {
+        let number = format!("0x{code:02X}");
+        match kind {
+            0 => say!("None"),
+            1 => say!("Joystick {n}", n = code),
             2 => match KEYS.iter().find(|k| k.0 == code) {
-                Some(k) if k.2.is_empty() => f.write_str(k.1),
-                Some(k) => write!(f, "{} ({})", k.1, k.2),
-                None => write!(f, "Key 0x{code:02X}"),
+                Some(k) if k.2.is_empty() => k.1.into(),
+                Some(k) => say!("{key} ({use})", key: k.1, use: k.2),
+                None => say!("Key {n}", n = number),
             },
             3 => match MEDIA_KEYS.iter().find(|k| k.0 == code) {
-                Some(k) => write!(f, "Media {}", k.1),
-                None => write!(f, "Media 0x{code:02X}"),
+                Some(k) => say!("Media {key}", key: k.1),
+                None => say!("Media {key}", key = number),
             },
-            kind => write!(f, "Type {kind}, code {code}"),
+            kind => say!("Type {kind}, code {code}", kind = kind, code = code),
         }
+    }
+}
+
+impl std::fmt::Display for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        Text::from(*self).fmt(f)
     }
 }
 

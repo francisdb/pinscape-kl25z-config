@@ -20,5 +20,6 @@ pub mod protocol;
 pub mod settings;
 pub mod sim;
 pub mod store;
+pub mod text;
 #[rustfmt::skip]
 mod tables;

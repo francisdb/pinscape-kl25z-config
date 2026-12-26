@@ -85,6 +85,12 @@ cargo run -- --demo --page plunger --screenshot plunger.png
 
 Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: app icon` or `fix: plunger scale`. [release-plz](https://release-plz.dev) makes the next version and the changelog from them.
 
+To add a language, copy `crates/pinscape-kl25z-config/lang/en.json` to a file named after the language's code, such as `nl.json`, and translate the text on the right of each line. Words in `{braces}` stay as they are. Then add the file to the list in `src/lang.rs`. A line that is left out is shown in English. After changing texts in the code, this writes `en.json` anew:
+
+```sh
+UPDATE=1 cargo test -p pinscape-kl25z-config lang
+```
+
 `tools/generate-tables.mjs` makes the pin, key and board tables from the Windows tool's sources.
 
 A review of the controller's firmware is in [docs/firmware-review.md](docs/firmware-review.md).

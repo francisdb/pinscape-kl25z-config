@@ -28,8 +28,11 @@ use pinscape_kl25z_core::outputs::{self, Output};
 use pinscape_kl25z_core::protocol::variable;
 use pinscape_kl25z_core::settings::{IR_LABELS, Id, OUTPUT_LABELS};
 use pinscape_kl25z_core::store::{self, Store};
+use pinscape_kl25z_core::text::Text;
+use pinscape_kl25z_core::{mark, say};
 
 use crate::cli::Options;
+use crate::lang::{self, Language, tr};
 use draft::Draft;
 use picker::{Picker, Target, key_value, usb_code, value_key};
 
@@ -68,18 +71,18 @@ impl Page {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Overview => "Overview",
-            Self::Plunger => "Plunger",
-            Self::Nudge => "Nudge and joystick",
-            Self::Buttons => "Buttons",
-            Self::Outputs => "Outputs",
-            Self::Remote => "Remote control",
-            Self::Tv => "TV ON",
-            Self::Settings => "Settings",
-            Self::Backup => "Backup and restore",
-            Self::Firmware => "Firmware",
-            Self::Diagnostics => "Diagnostics",
-            Self::Help => "Help",
+            Self::Overview => mark!("Overview"),
+            Self::Plunger => mark!("Plunger"),
+            Self::Nudge => mark!("Nudge and joystick"),
+            Self::Buttons => mark!("Buttons"),
+            Self::Outputs => mark!("Outputs"),
+            Self::Remote => mark!("Remote control"),
+            Self::Tv => mark!("TV ON"),
+            Self::Settings => mark!("Settings"),
+            Self::Backup => mark!("Backup and restore"),
+            Self::Firmware => mark!("Firmware"),
+            Self::Diagnostics => mark!("Diagnostics"),
+            Self::Help => mark!("Help"),
         }
     }
 
@@ -137,11 +140,11 @@ pub enum Logic {
 
 impl std::fmt::Display for Logic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::None => "No limit",
-            Self::Flipper => "Flipper",
-            Self::Chime => "Chime",
-        })
+        f.write_str(tr(match self {
+            Self::None => mark!("No limit"),
+            Self::Flipper => mark!("Flipper"),
+            Self::Chime => mark!("Chime"),
+        }))
     }
 }
 
@@ -196,6 +199,8 @@ pub enum Message {
     Browse(FileUse),
     File(FileUse, Option<PathBuf>),
     CloseWindow,
+    /// The language with this code, or that of the system.
+    Speak(Option<&'static str>),
     Shot(Screenshot),
     Resized(iced::Size),
 }
@@ -209,7 +214,7 @@ pub struct App {
     pub(crate) picker: Option<Picker>,
     pub(crate) confirm: Option<Confirm>,
     /// A message of the window's own, over the worker's.
-    pub(crate) notice: Option<(String, bool)>,
+    pub(crate) notice: Option<(Text, bool)>,
     /// The levels asked of the outputs being tested.
     pub(crate) levels: Vec<u8>,
     /// A remote control code typed to try out.
@@ -220,6 +225,9 @@ pub struct App {
     pub(crate) backups: Vec<PathBuf>,
     pub(crate) images: Vec<PathBuf>,
     theme: Theme,
+    system: Option<&'static Language>,
+    /// The code of the language that was chosen, if one was.
+    pub(crate) language: Option<&'static str>,
     /// Extra exposure and whether to show every pixel.
     pub(crate) view: (u8, bool),
     screenshot: Option<(PathBuf, u32)>,
@@ -238,6 +246,9 @@ impl App {
         let mut app = Self::with(source, Store::for_user(options.demo));
         // Enough frames for the settings to be read.
         app.screenshot = options.screenshot.clone().map(|path| (path, 150));
+        if let Some(language) = options.language {
+            app.language = Some(language.code);
+        }
         app.zoom = options.zoom.unwrap_or(1.0);
         app.zoom_is_set = options.zoom.is_some();
         let task = app.update(Message::Go(options.page));
@@ -245,7 +256,10 @@ impl App {
     }
 
     pub fn with(source: Box<dyn Source>, store: Store) -> Self {
+        let language = store.language().and_then(|code| lang::find(&code));
         Self {
+            language: language.map(|l| l.code),
+            system: lang::of_system(),
             monitor: Monitor::start(source, store.clone()),
             store,
             snapshot: Snapshot::default(),
@@ -311,6 +325,14 @@ impl App {
         ])
     }
 
+    /// Everything is drawn, and made for drawing, in the language chosen.
+    fn speak(&self) {
+        lang::speak(match self.language {
+            Some(code) => lang::find(code),
+            None => self.system,
+        });
+    }
+
     fn ask(&self, request: Request) {
         self.monitor.send(request);
     }
@@ -321,18 +343,18 @@ impl App {
 
     /// What keeps the settings from being written: numbers that are
     /// none, and codes that are none.
-    pub(crate) fn invalid(&self) -> Vec<String> {
+    pub(crate) fn invalid(&self) -> Vec<Text> {
         let mut wrong = self.draft.as_ref().map(Draft::invalid).unwrap_or_default();
         wrong.extend(
             self.codes
                 .keys()
-                .map(|slot| format!("Remote control code {slot} is not a code")),
+                .map(|slot| say!("Remote control code {n} is not a code", n = slot)),
         );
         wrong
     }
 
     /// Pin conflicts and the like in the settings as edited.
-    pub(crate) fn problems(&self) -> Vec<String> {
+    pub(crate) fn problems(&self) -> Vec<Text> {
         self.draft
             .as_ref()
             .map(|d| check::problems(&d.settings))
@@ -389,6 +411,7 @@ impl App {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        self.speak();
         match message {
             Message::Tick => {
                 self.sync();
@@ -439,7 +462,7 @@ impl App {
                 if let Some(d) = &mut self.draft
                     && !outputs::insert(&mut d.settings, &mut d.labels, u8::MAX)
                 {
-                    self.notice = Some(("There is no room for another output.".into(), true));
+                    self.notice = Some((say!("There is no room for another output."), true));
                 }
             }
             Message::Ir(slot, edit) => self.edit_ir(slot, edit),
@@ -449,7 +472,7 @@ impl App {
                     self.notice = None;
                     self.ask(Request::SendIr(code));
                 }
-                Err(e) => self.notice = Some((format!("To send it, {e}."), true)),
+                Err(e) => self.notice = Some((say!("To send it, {what}.", what: e), true)),
             },
             Message::Sensor(sensor) => {
                 // At once on the screen; the worker is a moment behind.
@@ -520,6 +543,14 @@ impl App {
                     return self.close();
                 }
             }
+            Message::Speak(code) => {
+                self.language = code;
+                self.notice = self
+                    .store
+                    .save_language(code)
+                    .err()
+                    .map(|e| (say!("That didn't work: {why}", why: e), true));
+            }
             Message::Resized(size) if !self.zoom_is_set => {
                 // The size comes divided by the zoom that is in use.
                 self.zoom = fitting_zoom(size * self.zoom);
@@ -559,9 +590,10 @@ impl App {
                         draft.load(file);
                         self.codes.clear();
                         let text = match draft.changes() {
-                            0 => "These are the settings the controller has.".into(),
-                            n => format!(
-                                "Loaded: {n} settings differ. Write them to the controller to use them."
+                            0 => say!("These are the settings the controller has."),
+                            n => say!(
+                                "Loaded: {n} settings differ. Write them to the controller to use them.",
+                                n = n
                             ),
                         };
                         (text, false)
@@ -737,6 +769,7 @@ impl App {
     }
 
     pub fn view(&self) -> Element<'_, Message> {
+        self.speak();
         pages::window(self)
     }
 }
@@ -788,40 +821,49 @@ fn with_extension(path: PathBuf, extension: &str) -> PathBuf {
     }
 }
 
-async fn browse(purpose: FileUse, cpu: String) -> Option<PathBuf> {
-    let dialog = rfd::AsyncFileDialog::new();
-    let picked = match purpose {
-        FileUse::SaveBackup => {
-            let name = format!("Pinscape {cpu}.psconfig");
-            dialog
-                .set_title("Save the settings")
-                .set_file_name(name)
-                .save_file()
-                .await
-        }
-        FileUse::Recording => {
-            dialog
-                .set_title("Save the recording")
-                .set_file_name("recording.csv")
-                .save_file()
-                .await
-        }
-        FileUse::LoadBackup => {
-            dialog
-                .set_title("Open settings")
-                .add_filter("Pinscape settings", &["psconfig"])
-                .pick_file()
-                .await
-        }
-        FileUse::Firmware => {
-            dialog
-                .set_title("Open firmware")
-                .add_filter("Firmware", &["bin"])
-                .pick_file()
-                .await
-        }
+/// Not `async` itself: the language is that of this thread.
+fn browse(purpose: FileUse, cpu: String) -> impl Future<Output = Option<PathBuf>> {
+    let (title, kind) = match purpose {
+        FileUse::SaveBackup => (tr("Save the settings"), ""),
+        FileUse::Recording => (tr("Save the recording"), ""),
+        FileUse::LoadBackup => (tr("Open settings"), tr("Pinscape settings")),
+        FileUse::Firmware => (tr("Open firmware"), tr("Firmware")),
     };
-    picked.map(|file| file.path().to_owned())
+    async move {
+        let dialog = rfd::AsyncFileDialog::new();
+        let picked = match purpose {
+            FileUse::SaveBackup => {
+                let name = format!("Pinscape {cpu}.psconfig");
+                dialog
+                    .set_title(title)
+                    .set_file_name(name)
+                    .save_file()
+                    .await
+            }
+            FileUse::Recording => {
+                dialog
+                    .set_title(title)
+                    .set_file_name("recording.csv")
+                    .save_file()
+                    .await
+            }
+            FileUse::LoadBackup => {
+                dialog
+                    .set_title(title)
+                    .add_filter(kind, &["psconfig"])
+                    .pick_file()
+                    .await
+            }
+            FileUse::Firmware => {
+                dialog
+                    .set_title(title)
+                    .add_filter(kind, &["bin"])
+                    .pick_file()
+                    .await
+            }
+        };
+        picked.map(|file| file.path().to_owned())
+    }
 }
 
 fn write_png(path: &std::path::Path, shot: &Screenshot) -> Result<(), Box<dyn std::error::Error>> {

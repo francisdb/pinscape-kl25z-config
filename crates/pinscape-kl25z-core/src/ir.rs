@@ -3,9 +3,11 @@
 use crate::names::Key;
 use crate::protocol::Fields;
 use crate::settings::{Id, Settings};
+use crate::text::Text;
+use crate::{mark, say};
 
 const PROTOCOLS: [&str; 29] = [
-    "No protocol",
+    mark!("No protocol"),
     "NEC32",
     "NEC32X",
     "NEC48",
@@ -29,7 +31,7 @@ const PROTOCOLS: [&str; 29] = [
     "Samsung36",
     "Sony8",
     "Sony12",
-    "Unassigned",
+    mark!("Unassigned"),
     "Sony15",
     "Sony20",
     "OrtekMCE",
@@ -40,7 +42,7 @@ pub fn protocol_name(protocol: u8) -> &'static str {
     PROTOCOLS
         .get(usize::from(protocol))
         .copied()
-        .unwrap_or("Unknown protocol")
+        .unwrap_or(mark!("Unknown protocol"))
 }
 
 /// Send the code when the cabinet is switched on.
@@ -63,13 +65,14 @@ impl std::fmt::Display for Code {
 }
 
 impl std::str::FromStr for Code {
-    type Err = String;
+    type Err = Text;
 
-    fn from_str(text: &str) -> Result<Self, String> {
-        let wrong = || "write a code as protocol.flags.code, each in hex, such as 1.2.20DF10EF";
+    fn from_str(text: &str) -> Result<Self, Text> {
+        let wrong =
+            || say!("write a code as protocol.flags.code, each in hex, such as 1.2.20DF10EF");
         let parts: Vec<&str> = text.trim().split('.').collect();
         let [protocol, flags, code] = parts.as_slice() else {
-            return Err(wrong().into());
+            return Err(wrong());
         };
         Ok(Self {
             protocol: u8::from_str_radix(protocol, 16).map_err(|_| wrong())?,

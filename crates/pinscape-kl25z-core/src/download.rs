@@ -5,14 +5,16 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::firmware::Image;
+use crate::say;
+use crate::text::Text;
 
 const URL: &str = "http://www.mjrnet.org/pinscape/downloads/Pinscape_Controller_KL25Z.bin";
 
-pub fn latest(folder: &Path) -> Result<PathBuf, String> {
+pub fn latest(folder: &Path) -> Result<PathBuf, Text> {
     fetch(URL, folder)
 }
 
-fn fetch(url: &str, folder: &Path) -> Result<PathBuf, String> {
+fn fetch(url: &str, folder: &Path) -> Result<PathBuf, Text> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .build()
@@ -20,13 +22,13 @@ fn fetch(url: &str, folder: &Path) -> Result<PathBuf, String> {
     let mut response = agent
         .get(url)
         .call()
-        .map_err(|e| format!("can't download the firmware: {e}"))?;
+        .map_err(|e| say!("can't download the firmware: {why}", why = e))?;
     let bytes = response
         .body_mut()
         .with_config()
         .limit(1024 * 1024)
         .read_to_vec()
-        .map_err(|e| format!("the download broke off: {e}"))?;
+        .map_err(|e| say!("the download broke off: {why}", why = e))?;
     let image = Image::parse(bytes)?;
     let build = image
         .build
@@ -35,7 +37,7 @@ fn fetch(url: &str, folder: &Path) -> Result<PathBuf, String> {
     let path = folder.join(format!("Pinscape Controller {build}.bin"));
     std::fs::create_dir_all(folder)
         .and_then(|()| std::fs::write(&path, image.bytes()))
-        .map_err(|e| format!("can't write {}: {e}", path.display()))?;
+        .map_err(|e| say!("can't write {path}: {why}", path = path.display(), why = e))?;
     Ok(path)
 }
 

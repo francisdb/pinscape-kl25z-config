@@ -6,12 +6,14 @@ use crate::fields::{Kind, shown};
 use crate::outputs::{self, Output};
 use crate::pins::{self, NC, Need, PINS};
 use crate::protocol::variable;
+use crate::say;
 use crate::settings::{Id, Settings};
+use crate::text::Text;
 
 /// Something that is connected to a pin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Use {
-    what: String,
+    what: Text,
     pin: u8,
     need: Need,
 }
@@ -22,7 +24,7 @@ fn uses(s: &Settings) -> Vec<Use> {
         if let Kind::Pin(need) = field.kind {
             let pin = s.byte(field.id, field.at);
             uses.push(Use {
-                what: format!("{} {}", field.section, field.name),
+                what: say!("{section} {field}", section: field.section, field: field.name),
                 pin,
                 need,
             });
@@ -31,7 +33,7 @@ fn uses(s: &Settings) -> Vec<Use> {
     for slot in s.slots(variable::BUTTONS) {
         let pin = s.byte(Id::at(variable::BUTTONS, slot), 0);
         uses.push(Use {
-            what: format!("button {slot}"),
+            what: say!("button {n}", n = slot),
             pin,
             need: Need::Digital,
         });
@@ -44,7 +46,7 @@ fn uses(s: &Settings) -> Vec<Use> {
             _ => continue,
         };
         uses.push(Use {
-            what: format!("output {slot}"),
+            what: say!("output {n}", n = slot),
             pin: output.pin,
             need,
         });
@@ -54,40 +56,40 @@ fn uses(s: &Settings) -> Vec<Use> {
 }
 
 /// What uses each pin now, to show beside the pins to choose from.
-pub fn users(s: &Settings) -> BTreeMap<u8, String> {
-    let mut users: BTreeMap<u8, String> = BTreeMap::new();
+pub fn users(s: &Settings) -> BTreeMap<u8, Vec<Text>> {
+    let mut users: BTreeMap<u8, Vec<Text>> = BTreeMap::new();
     for used in uses(s) {
-        let entry = users.entry(used.pin).or_default();
-        if !entry.is_empty() {
-            entry.push_str(", ");
-        }
-        entry.push_str(&used.what);
+        users.entry(used.pin).or_default().push(used.what);
     }
     users
 }
 
-fn join(uses: &[&Use]) -> String {
-    let names: Vec<&str> = uses.iter().map(|u| u.what.as_str()).collect();
-    names.join(" and ")
+fn join(uses: &[&Use]) -> Text {
+    Text::all_of(uses.iter().map(|u| u.what.clone()))
 }
 
 /// Settings the firmware can't start with: it stops at a pin that can't
 /// do what is asked, and at a chip that isn't there. The controller would
 /// then be gone from USB until its firmware is installed again.
-pub fn unbootable(s: &Settings) -> Vec<String> {
+pub fn unbootable(s: &Settings) -> Vec<Text> {
     let mut out = Vec::new();
     for used in uses(s) {
         if !pins::find(used.pin).is_some_and(|p| used.need.met_by(p)) {
-            let (what, pin, need) = (&used.what, pins::name(used.pin), used.need.describe());
-            out.push(format!("{pin} can't be used for {what}: it is not {need}."));
+            out.push(say!(
+                "{pin} can't be used for {what}: it is not {need}.",
+                pin: pins::name(used.pin),
+                what: used.what,
+                need: used.need.describe(),
+            ));
         }
     }
     let chips = s.number(Id::one(21), 0, 2);
     for slot in 1..=outputs::count(s) {
         let output = Output::get(s, slot);
         if output.kind == outputs::TLC59116 && chips == 0 {
-            out.push(format!(
-                "Output {slot} is on a TLC59116, but no TLC59116 chip is set up."
+            out.push(say!(
+                "Output {n} is on a TLC59116, but no TLC59116 chip is set up.",
+                n = slot
             ));
         }
     }
@@ -95,7 +97,7 @@ pub fn unbootable(s: &Settings) -> Vec<String> {
 }
 
 /// Everything wrong with the pins, in plain sentences.
-pub fn problems(s: &Settings) -> Vec<String> {
+pub fn problems(s: &Settings) -> Vec<Text> {
     let uses = uses(s);
     let mut out = unbootable(s);
 
@@ -104,10 +106,10 @@ pub fn problems(s: &Settings) -> Vec<String> {
         by_pin.entry(used.pin).or_default().push(used);
     }
     for (pin, users) in by_pin.iter().filter(|(_, users)| users.len() > 1) {
-        out.push(format!(
-            "{} is used more than once: {}.",
-            pins::name(*pin),
-            join(users)
+        out.push(say!(
+            "{pin} is used more than once: {users}.",
+            pin: pins::name(*pin),
+            users: join(users),
         ));
     }
 
@@ -137,23 +139,24 @@ pub fn problems(s: &Settings) -> Vec<String> {
                 .filter(|p| p.pwm == Some(*channel))
                 .map(|p| p.name)
                 .collect();
-            out.push(format!(
-                "{} share a PWM channel. Only one of {} can be a PWM output.",
-                join(users),
-                pins.join(", ")
+            out.push(say!(
+                "{users} share a PWM channel. Only one of {pins} can be a PWM output.",
+                users: join(users),
+                pins = pins.join(", "),
             ));
         }
     }
     for (unit, users) in units.iter().filter(|(_, users)| users.len() > 1) {
-        out.push(format!(
-            "{} each need their own PWM frequency, but are both on timer {unit}. Move one to another timer.",
-            join(users)
+        out.push(say!(
+            "{users} each need their own PWM frequency, but are both on timer {unit}. Move one to another timer.",
+            users: join(users),
+            unit = unit,
         ));
     }
     for need in [Need::SpiMosi, Need::SpiSclk] {
         let users: Vec<&Use> = uses.iter().filter(|u| u.need == need).collect();
         if users.len() > 1 {
-            out.push(format!("{} both need {}.", join(&users), need.describe()));
+            out.push(say!("{users} both need {need}.", users: join(&users), need: need.describe()));
         }
     }
     out
@@ -178,7 +181,7 @@ mod tests {
         s.set(Id::one(6), vec![NC; 4]);
         s.set(Id::one(17), vec![NC; 2]);
         change(&mut s);
-        problems(&s)
+        problems(&s).iter().map(Text::to_string).collect()
     }
 
     #[test]
@@ -270,7 +273,7 @@ mod tests {
         let s = factory(0).unwrap();
         assert_eq!(
             users(&s).get(&pins::parse("PTA1").unwrap()).unwrap(),
-            "output 1"
+            &["output 1"]
         );
     }
 }

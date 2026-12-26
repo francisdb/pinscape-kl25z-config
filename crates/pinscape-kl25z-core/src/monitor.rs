@@ -14,7 +14,9 @@ use crate::op::Operation;
 use crate::protocol::{Calibration, Filters, Joystick, PlungerStatus, variable};
 use crate::settings::{Id, Labels, Settings};
 use crate::store::{self, Remembered, Store};
+use crate::text::Text;
 use crate::{download, hid, sim};
+use crate::{mark, say};
 
 /// Which readings to keep fresh: those on the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -99,7 +101,7 @@ pub struct Snapshot {
     /// `None` while no controller is connected; `problem` may say why.
     pub info: Option<Info>,
     pub name: String,
-    pub problem: Option<String>,
+    pub problem: Option<Text>,
     pub joystick: Joystick,
     pub buttons: Vec<bool>,
     pub plunger: PlungerStatus,
@@ -123,7 +125,7 @@ pub struct Snapshot {
     /// The light seen while learning, and what came of it.
     pub signal: Vec<(bool, u32)>,
     pub learned: Option<Learning>,
-    pub diagnostics: Vec<(String, u32)>,
+    pub diagnostics: Vec<(Text, u32)>,
     /// Lines recorded so far.
     pub recorded: usize,
     pub recording: bool,
@@ -137,7 +139,7 @@ pub struct Snapshot {
     /// The file the last download went to.
     pub downloaded: Option<PathBuf>,
     /// What the last request came to, and whether it went wrong.
-    pub message: Option<(String, bool)>,
+    pub message: Option<(Text, bool)>,
 }
 
 /// Where controllers are found.
@@ -165,7 +167,7 @@ impl Source for Usb {
         let found = hid::find()?
             .into_iter()
             .find(|f| f.path.to_string_lossy() == key);
-        let found = found.ok_or_else(|| Error::Io("the controller is gone".into()))?;
+        let found = found.ok_or_else(|| Error::Io(say!("the controller is gone")))?;
         Ok(Box::new(hid::open(&found)?))
     }
 }
@@ -313,11 +315,11 @@ impl Worker {
                     }
                     Err(e) => {
                         log::warn!("{}: connection lost: {e}", self.now.name);
-                        self.lost(Some(e.to_string()));
+                        self.lost(Some(e.into()));
                     }
                 },
                 Ok(None) => self.lost(None),
-                Err(e) => self.lost(Some(e.to_string())),
+                Err(e) => self.lost(Some(e.into())),
             }
             // Look again in a second.
             let until = Instant::now() + Duration::from_secs(1);
@@ -355,7 +357,7 @@ impl Worker {
     }
 
     /// Forgets what was read, but not what has nothing to do with it.
-    fn lost(&mut self, problem: Option<String>) {
+    fn lost(&mut self, problem: Option<Text>) {
         self.levels.clear();
         let old = std::mem::take(&mut self.now);
         self.now = Snapshot {
@@ -424,7 +426,7 @@ impl Worker {
     }
 
     fn read_settings(&mut self, device: &mut Device) -> Result<Settings> {
-        let settings = Settings::read(device, |p| self.progress("Reading the settings", p));
+        let settings = Settings::read(device, |p| self.progress(mark!("Reading the settings"), p));
         self.now.progress = None;
         let settings = settings?;
         self.now.settings = Some(Arc::new(settings.clone()));
@@ -610,25 +612,28 @@ impl Worker {
         Ok(())
     }
 
-    fn say(&mut self, result: std::result::Result<String, String>) {
+    fn say(&mut self, result: std::result::Result<Text, Text>) {
         self.now.message = Some(match result {
             Ok(text) => (text, false),
-            Err(e) => (format!("That didn't work: {e}"), true),
+            Err(e) => (say!("That didn't work: {why}", why: e), true),
         });
     }
 
     /// Runs one task on the device, in the log and with a message after.
-    fn task(&mut self, what: &str, work: impl FnOnce(&mut Self) -> Result<String>) -> Result<()> {
+    fn task(&mut self, what: &str, work: impl FnOnce(&mut Self) -> Result<Text>) -> Result<()> {
         let op = Operation::start(format!("{}: {what}", self.now.name));
         let result = work(self);
-        op.end(&result, result.as_deref().unwrap_or_default());
+        op.end(
+            &result,
+            &result.as_ref().map(Text::to_string).unwrap_or_default(),
+        );
         self.now.progress = None;
         if let Err(Error::Io(e)) = &result {
             self.say(Err(e.clone()));
         }
         match result {
             Err(Error::Io(e)) => return Err(Error::Io(e)),
-            other => self.say(other.map_err(|e| e.to_string())),
+            other => self.say(other.map_err(Text::from)),
         }
         Ok(())
     }
@@ -664,7 +669,9 @@ impl Worker {
                     w.restarted = Some(Instant::now());
                     w.now.calibration = Some(previous);
                     (w.now.previous, w.now.run, w.now.settings) = (None, None, None);
-                    Ok("The previous calibration is back. The controller is restarting.".into())
+                    Ok(say!(
+                        "The previous calibration is back. The controller is restarting."
+                    ))
                 })?;
             }
             Request::SetSensor(sensor) => {
@@ -681,17 +688,17 @@ impl Worker {
                 device.save(false)?;
                 w.now.saved_sensor = w.now.sensor;
                 w.now.settings = None;
-                Ok("Saved on the controller.".into())
+                Ok(say!("Saved on the controller."))
             })?,
             Request::View { exposure, whole } => self.view = (exposure, whole),
             Request::Backup(path) => self.task(&format!("back up to {}", path.display()), |w| {
                 let settings = w.read_settings(device)?;
                 store::save(&path, &w.cpu(), &settings, &w.now.labels)
                     .map_err(Error::Unexpected)?;
-                Ok(format!(
-                    "{} settings written to {}",
-                    settings.len(),
-                    path.display()
+                Ok(say!(
+                    "{n} settings written to {path}",
+                    n = settings.len(),
+                    path = path.display(),
                 ))
             })?,
             Request::Program(settings, labels) => self.program(device, &settings, labels)?,
@@ -712,7 +719,7 @@ impl Worker {
             }
             Request::Center => {
                 device.center_accelerometer()?;
-                self.say(Ok("The nudge sensor's center is where it is now.".into()));
+                self.say(Ok(say!("The nudge sensor's center is where it is now.")));
             }
             Request::LearnIr => {
                 device.learn_ir()?;
@@ -723,7 +730,7 @@ impl Worker {
             Request::SendIr(code) => {
                 log::info!("{}: sending remote control code {code}", self.now.name);
                 device.send_ir(code)?;
-                self.say(Ok(format!("Sent {code}.")));
+                self.say(Ok(say!("Sent {code}.", code = code)));
             }
             Request::Outputs(levels) => {
                 // One that arrives late must not switch anything on.
@@ -769,16 +776,18 @@ impl Worker {
                 let mut text = self.recording.join("\n");
                 text.push('\n');
                 let written = store::write(&path, &text);
-                self.say(written.map(|()| format!("Recording written to {}", path.display())));
+                self.say(
+                    written.map(|()| say!("Recording written to {path}", path = path.display())),
+                );
             }
             Request::Download => {
-                self.progress("Downloading the firmware", 0.0);
+                self.progress(mark!("Downloading the firmware"), 0.0);
                 let op = Operation::start("download firmware");
                 let result = download::latest(&self.store.firmware());
                 op.end(&result, "saved");
                 self.now.progress = None;
                 self.now.downloaded = result.clone().ok();
-                self.say(result.map(|path| format!("Downloaded to {}", path.display())));
+                self.say(result.map(|path| say!("Downloaded to {path}", path = path.display())));
             }
             Request::Mount(disk) => {
                 self.drives_at = None;
@@ -803,28 +812,29 @@ impl Worker {
         drive: &Drive,
         image: Image,
         connected: Option<(String, Settings)>,
-    ) -> std::result::Result<String, String> {
+    ) -> std::result::Result<Text, Text> {
         let known = connected.or_else(|| self.remembered(drive).map(|r| (r.cpu, r.settings)));
         let backup = match &known {
             Some((cpu, s)) => Some(self.store.back_up(cpu, s, &self.store.labels(cpu))?),
             None => None,
         };
-        self.progress("Installing the firmware", 0.5);
+        self.progress(mark!("Installing the firmware"), 0.5);
         firmware::install(drive, image, known.as_ref().map(|(_, s)| s))?;
         self.now.progress = None;
         // Whether or not they went along: this only writes what differs.
         self.unknown = known.is_none().then(|| self.cpu());
         self.pending = known;
         Ok(match backup {
-            Some(path) => format!(
+            Some(path) => say!(
                 "The firmware is installed. Connect the controller's other USB port to finish \
-                 putting its settings back; they are also in {}",
-                path.display()
+                 putting its settings back; they are also in {path}",
+                path = path.display(),
             ),
-            None => "The firmware is installed. Connect the controller's other USB port. Its \
-                     settings come back if it was connected here before; otherwise it has \
-                     factory settings."
-                .into(),
+            None => say!(
+                "The firmware is installed. Connect the controller's other USB port. Its \
+                 settings come back if it was connected here before; otherwise it has \
+                 factory settings."
+            ),
         })
     }
 
@@ -841,12 +851,13 @@ impl Worker {
             return Ok(());
         };
         self.task("restore the settings after an installation", |w| {
-            let changed = settings.program(device, |p| w.progress("Restoring the settings", p))?;
+            let changed =
+                settings.program(device, |p| w.progress(mark!("Restoring the settings"), p))?;
             w.now.settings = None;
             w.restarted = (changed > 0).then(Instant::now);
             Ok(match changed {
-                0 => "The new firmware runs, with the settings it had.".into(),
-                n => format!("The new firmware runs. {n} settings were put back."),
+                0 => say!("The new firmware runs, with the settings it had."),
+                n => say!("The new firmware runs. {n} settings were put back.", n = n),
             })
         })
     }
@@ -858,16 +869,17 @@ impl Worker {
             let backup = w.store.back_up(&cpu, &old, &w.now.labels).map_err(Error::Unexpected)?;
             w.store.save_labels(&cpu, &labels).map_err(Error::Unexpected)?;
             w.now.labels = Arc::new(labels);
-            let changed = settings.program(device, |p| w.progress("Writing the settings", p))?;
+            let changed = settings.program(device, |p| w.progress(mark!("Writing the settings"), p))?;
             if changed == 0 {
-                return Ok("The controller has these settings already.".into());
+                return Ok(say!("The controller has these settings already."));
             }
             // Read again once it is back, along with all the rest.
             w.now.settings = None;
             w.restarted = Some(Instant::now());
-            Ok(format!(
-                "{changed} settings changed. The controller is restarting. The old settings are in {}",
-                backup.display()
+            Ok(say!(
+                "{n} settings changed. The controller is restarting. The old settings are in {path}",
+                n = changed,
+                path = backup.display(),
             ))
         })?;
         // The restart may go by unseen: these are from before it.
@@ -1042,7 +1054,7 @@ mod tests {
         rig.until("a connection", |s| s.info.is_some());
         rig.bench.unplug(true);
         let lost = rig.until("the loss", |s| s.info.is_none());
-        assert!(lost.problem.unwrap().contains("unplugged"));
+        assert!(lost.problem.unwrap().to_string().contains("unplugged"));
     }
 
     #[test]
@@ -1075,7 +1087,10 @@ mod tests {
         assert_eq!(after.info.unwrap().unit, Some(7));
         assert_eq!(after.labels.get(OUTPUT_LABELS, 1), "Knocker");
         let (text, bad) = after.message.unwrap();
-        assert!(text.starts_with("1 settings changed") && !bad, "{text}");
+        assert!(
+            text.to_string().starts_with("1 settings changed") && !bad,
+            "{text}"
+        );
         let backups = store::list(&rig.folder.path().join("data/backups"), "psconfig");
         assert_eq!(backups.len(), 1);
         assert_eq!(store::load(&backups[0]).unwrap().settings, old);
@@ -1244,9 +1259,11 @@ mod tests {
             .unwrap();
         rig.bench.unplug(false);
         let back = rig.until("the settings", |s| {
-            s.message.as_ref().is_some_and(|m| m.0.contains("put back"))
+            s.message
+                .as_ref()
+                .is_some_and(|m| m.0.to_string().contains("put back"))
         });
-        assert!(back.message.unwrap().0.contains("1 settings"));
+        assert!(back.message.unwrap().0.to_string().contains("1 settings"));
         assert_eq!(rig.settings(), old);
 
         // With one cable, only the programming port is connected.
@@ -1260,7 +1277,7 @@ mod tests {
         rig.until("the other installation", |s| {
             s.message
                 .as_ref()
-                .is_some_and(|m| m.0.contains("is installed"))
+                .is_some_and(|m| m.0.to_string().contains("is installed"))
         });
         assert!(port.join("PINSCAPE.BIN").exists());
         rig.bench.0.lock().unwrap().boards[0]
@@ -1270,7 +1287,7 @@ mod tests {
         rig.until("the settings again", |s| {
             s.message
                 .as_ref()
-                .is_some_and(|m| m.0.contains("1 settings were put back"))
+                .is_some_and(|m| m.0.to_string().contains("1 settings were put back"))
         });
         assert_eq!(rig.settings(), old);
 
@@ -1292,7 +1309,7 @@ mod tests {
         rig.until("the last installation", |s| {
             s.message
                 .as_ref()
-                .is_some_and(|m| m.0.contains("connected here before"))
+                .is_some_and(|m| m.0.to_string().contains("connected here before"))
         });
         rig.bench.0.lock().unwrap().boards[0]
             .write(&[66, 2, 9, 0, 0, 0, 0, 0])
@@ -1301,7 +1318,7 @@ mod tests {
         rig.until("the settings by CPU", |s| {
             s.message
                 .as_ref()
-                .is_some_and(|m| m.0.contains("1 settings were put back"))
+                .is_some_and(|m| m.0.to_string().contains("1 settings were put back"))
         });
         assert_eq!(rig.settings(), old);
 
