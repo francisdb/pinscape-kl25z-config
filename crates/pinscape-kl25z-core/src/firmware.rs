@@ -82,48 +82,94 @@ fn attribute(tag: &str, name: &str) -> Option<String> {
 
 /// The programming ports among the mounted drives.
 pub fn drives() -> Vec<Drive> {
-    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
-    drives_in(&mounts)
+    system::mounted()
+        .iter()
+        .filter_map(|p| Drive::read(p))
+        .collect()
 }
 
-fn drives_in(mounts: &str) -> Vec<Drive> {
-    let points = mounts.lines().filter_map(|line| {
-        let mut words = line.split(' ').skip(1);
-        let point = words.next()?;
-        // The boards are FAT drives; the rest is not worth a look.
-        words.next().filter(|kind| kind.contains("fat"))?;
-        Some(PathBuf::from(unescape(point)))
-    });
-    points.filter_map(|p| Drive::read(&p)).collect()
-}
-
-/// A space in a mount point is written as \040.
-fn unescape(text: &str) -> String {
-    text.replace("\\040", " ")
-        .replace("\\011", "\t")
-        .replace("\\134", "\\")
-}
-
-/// A board that is plugged in but not mounted, by its disk label.
+/// A board that is plugged in but not mounted. Only Linux leaves that to
+/// the user.
 pub fn unmounted() -> Option<PathBuf> {
-    let disk = PathBuf::from("/dev/disk/by-label/FRDM-KL25Z");
-    (disk.exists() && drives().is_empty()).then_some(disk)
+    system::unmounted().filter(|_| drives().is_empty())
 }
 
-/// Mounts it the way a desktop does, without asking for a password.
-pub fn mount(disk: &Path) -> Result<()> {
-    let out = std::process::Command::new("udisksctl")
-        .args(["mount", "--no-user-interaction", "-b"])
-        .arg(disk)
-        .output()
-        .map_err(|e| format!("can't run udisksctl: {e}"))?;
-    if out.status.success() {
-        return Ok(());
+pub use system::mount;
+
+#[cfg(target_os = "linux")]
+mod system {
+    use super::{Path, PathBuf, Result};
+
+    pub fn mounted() -> Vec<PathBuf> {
+        fat_drives(&std::fs::read_to_string("/proc/mounts").unwrap_or_default())
     }
-    Err(format!(
-        "can't mount the drive: {}",
-        String::from_utf8_lossy(&out.stderr).trim()
-    ))
+
+    /// The boards are FAT drives; the rest is not worth a look.
+    pub fn fat_drives(mounts: &str) -> Vec<PathBuf> {
+        let points = mounts.lines().filter_map(|line| {
+            let mut words = line.split(' ').skip(1);
+            let point = words.next()?;
+            words.next().filter(|kind| kind.contains("fat"))?;
+            Some(PathBuf::from(unescape(point)))
+        });
+        points.collect()
+    }
+
+    /// A space in a mount point is written as \040.
+    pub fn unescape(text: &str) -> String {
+        text.replace("\\040", " ")
+            .replace("\\011", "\t")
+            .replace("\\134", "\\")
+    }
+
+    /// By its disk label.
+    pub fn unmounted() -> Option<PathBuf> {
+        Some(PathBuf::from("/dev/disk/by-label/FRDM-KL25Z")).filter(|d| d.exists())
+    }
+
+    /// The way a desktop does, without asking for a password.
+    pub fn mount(disk: &Path) -> Result<()> {
+        let out = std::process::Command::new("udisksctl")
+            .args(["mount", "--no-user-interaction", "-b"])
+            .arg(disk)
+            .output()
+            .map_err(|e| format!("can't run udisksctl: {e}"))?;
+        if out.status.success() {
+            return Ok(());
+        }
+        Err(format!(
+            "can't mount the drive: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+/// Windows and macOS mount every drive that is plugged in.
+#[cfg(not(target_os = "linux"))]
+mod system {
+    use super::{Path, PathBuf, Result};
+
+    #[cfg(windows)]
+    pub fn mounted() -> Vec<PathBuf> {
+        // A and B are floppy disk drives, and C is the system's.
+        ('D'..='Z')
+            .map(|l| PathBuf::from(format!("{l}:\\")))
+            .collect()
+    }
+
+    #[cfg(not(windows))]
+    pub fn mounted() -> Vec<PathBuf> {
+        let volumes = std::fs::read_dir("/Volumes").into_iter().flatten();
+        volumes.flatten().map(|e| e.path()).collect()
+    }
+
+    pub fn unmounted() -> Option<PathBuf> {
+        None
+    }
+
+    pub fn mount(_: &Path) -> Result<()> {
+        Err("the drive is opened by the system itself".into())
+    }
 }
 
 /// A firmware file that was checked to be one.
@@ -311,16 +357,14 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn only_fat_mounts_are_looked_at() {
-        let dir = board(PAGE);
-        let path = dir.path().display();
         let mounts =
-            format!("/dev/sda1 {path} vfat rw 0 0\n/dev/sdb1 {path} ext4 rw 0 0\nnonsense\n");
-        assert_eq!(drives_in(&mounts).len(), 1);
+            "/dev/sda1 /media/FRDM\\040KL25Z vfat rw 0 0\n/dev/sdb1 / ext4 rw 0 0\nnonsense\n";
         assert_eq!(
-            unescape("/run/media/me/FRDM\\040KL25Z"),
-            "/run/media/me/FRDM KL25Z"
+            system::fat_drives(mounts),
+            [PathBuf::from("/media/FRDM KL25Z")]
         );
     }
 

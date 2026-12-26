@@ -1,6 +1,6 @@
 # Pinscape KL25Z Config
 
-Set up and test the Pinscape Controller on a KL25Z from Linux, in a window or on the command line.
+Set up and test the Pinscape Controller on a KL25Z from Linux, macOS or Windows, in a window or on the command line.
 
 **This is a Rust port of the Windows [Pinscape Config Tool](https://github.com/mjrgh/PinscapeConfigTool) by M J Roberts**, who also wrote the [Pinscape Controller](https://github.com/mjrgh/Pinscape_Controller) firmware it talks to. It is not an official Pinscape project, and not for [Pinscape Pico](https://github.com/mjrgh/PinscapePico), which has tools of its own.
 
@@ -15,6 +15,8 @@ Set up and test the Pinscape Controller on a KL25Z from Linux, in a window or on
 
 ## Status
 
+Linux is what it is used on. macOS and Windows are built and tested automatically, but have not been tried with a real controller yet; reports are welcome.
+
 Tried on two controllers: reading, the live plunger view and backups with firmware 2021-12-22, and on the other one also calibrating, writing settings, restoring a backup, night mode, and updating the firmware from 2024-08-19 to 2024-10-05. Outputs and remote control codes have only been tested with the simulated controller.
 
 ## Run
@@ -24,7 +26,7 @@ cargo run --release
 cargo run --release -- --demo    # with a simulated controller
 ```
 
-Access to the controller without root needs the udev rule:
+On Linux, access to the controller without root needs the udev rule:
 
 ```sh
 sudo cp packaging/udev/70-pinscape-kl25z.rules /etc/udev/rules.d/
@@ -51,7 +53,7 @@ pinscape-kl25z-config send-ir 1.0.20DF10EF     # or the number of a stored code
 
 ## What it takes care of
 
-- Settings are only written after a yes, and after a backup in `~/.local/share/pinscape-kl25z-config/backups`. Only what changed is sent, and it is read back before it is saved.
+- Settings are only written after a yes, and after a backup in `pinscape-kl25z-config/backups`, in `~/.local/share` on Linux, `~/Library/Application Support` on macOS and `%LOCALAPPDATA%` on Windows. Only what changed is sent, and it is read back before it is saved.
 - Settings that keep the firmware from starting are refused.
 - Outputs that are being tested go off when leaving the page, closing the window, or restarting the controller. They stay on if the program is killed or the PC hangs: the firmware has no timeout of its own.
 - Firmware files are checked before they are installed. The Pinscape site only offers them over plain HTTP.

@@ -17,17 +17,24 @@ impl Store {
         Self { folder }
     }
 
-    /// `~/.local/share/pinscape-kl25z-config`, or where `XDG_DATA_HOME`
-    /// says. The simulated controller has a folder of its own in there.
+    /// In `~/.local/share` or where `XDG_DATA_HOME` says on Linux,
+    /// `~/Library/Application Support` on macOS and `%LOCALAPPDATA%` on
+    /// Windows. The simulated controller has a folder of its own in there.
     pub fn for_user(demo: bool) -> Self {
         let set = |name| {
             std::env::var_os(name)
                 .filter(|v| !v.is_empty())
                 .map(PathBuf::from)
         };
-        let data = set("XDG_DATA_HOME")
-            .or_else(|| set("HOME").map(|h| h.join(".local/share")))
-            .unwrap_or_default();
+        let home = |below: &str| set("HOME").map(|h| h.join(below));
+        let data = if cfg!(windows) {
+            set("LOCALAPPDATA")
+        } else if cfg!(target_os = "macos") {
+            home("Library/Application Support")
+        } else {
+            set("XDG_DATA_HOME").or_else(|| home(".local/share"))
+        };
+        let data = data.unwrap_or_default();
         let folder = data.join("pinscape-kl25z-config");
         Self::new(if demo { folder.join("demo") } else { folder })
     }

@@ -66,8 +66,13 @@ pub struct Usb(HidDevice);
 pub fn open(found: &Found) -> Result<Usb> {
     let api = HidApi::new().map_err(io)?;
     api.open_path(&found.path).map(Usb).map_err(|e| {
+        let help = if cfg!(target_os = "linux") {
+            ". If that is about permission, install the udev rule from the README"
+        } else {
+            ""
+        };
         Error::Io(format!(
-            "can't open {}: {e}. If that is about permission, install the udev rule from the README",
+            "can't open {}: {e}{help}",
             found.path.to_string_lossy()
         ))
     })
